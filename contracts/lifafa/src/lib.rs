@@ -1,7 +1,10 @@
 #![no_std]
 //! Lifafa: send equal shares of a token (USDC) to a group with one link.
 //!
-//! Week 1 / step 1: only `create` is implemented. `claim` and `refund` come next.
+//! The token is fixed once at deploy time (`__constructor`). There is no admin,
+//! no upgrade function and no fee logic.
+//!
+//! Implemented so far: `create`, `claim`, `get_lifafa`. `refund` comes next.
 
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token,
@@ -19,7 +22,7 @@ pub const MAX_SHARES: u32 = 100;
 const SECS_PER_LEDGER: u64 = 5;
 /// About 1 day in ledgers.
 const DAY_IN_LEDGERS: u32 = 17_280;
-/// Extra time the lifafa stays in storage after expiry, so the sender can still refund.
+/// Extra time a lifafa stays in storage after expiry, so the sender can still refund.
 const REFUND_GRACE_LEDGERS: u32 = 7 * DAY_IN_LEDGERS;
 
 #[contracterror]
@@ -30,6 +33,10 @@ pub enum Error {
     InvalidAmount = 2,
     InvalidExpiry = 3,
     Overflow = 4,
+    NotFound = 5,
+    Expired = 6,
+    AllClaimed = 7,
+    AlreadyClaimed = 8,
 }
 
 /// Everything the contract remembers about one lifafa.
@@ -37,21 +44,24 @@ pub enum Error {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Lifafa {
     pub sender: Address,
-    pub token: Address,
     pub amount_per_share: i128,
     pub share_count: u32,
     pub claimed_count: u32,
-    /// Ledger timestamp (unix seconds) after which claims stop and refund opens.
+    /// Ledger timestamp (unix seconds) at which claims stop and refund opens.
     pub expires_at: u64,
 }
 
 /// Keys used to store data in the contract.
 #[contracttype]
 pub enum DataKey {
+    /// The token (USDC) address, set once by the constructor (instance storage).
+    Token,
     /// Next lifafa id to hand out (instance storage).
     NextId,
     /// One lifafa, by id (persistent storage).
     Lifafa(u64),
+    /// Marker that this address already claimed from this lifafa (persistent storage).
+    Claimed(u64, Address),
 }
 
 /// Emitted when a lifafa is created.
@@ -62,10 +72,22 @@ pub struct Created {
     pub lifafa_id: u64,
     #[topic]
     pub sender: Address,
-    pub token: Address,
     pub amount_per_share: i128,
     pub share_count: u32,
     pub expires_at: u64,
+}
+
+/// Emitted when someone claims a share.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Claimed {
+    #[topic]
+    pub lifafa_id: u64,
+    #[topic]
+    pub claimer: Address,
+    pub amount: i128,
+    /// How many shares have been claimed so far, including this one.
+    pub claimed_count: u32,
 }
 
 #[contract]
@@ -73,13 +95,22 @@ pub struct LifafaContract;
 
 #[contractimpl]
 impl LifafaContract {
-    /// Lock `amount_per_share * share_count` of `token` from `sender` and return the new lifafa id.
+    /// Runs once, at deploy time. Fixes which token this contract uses forever.
+    pub fn __constructor(env: Env, token: Address) {
+        env.storage().instance().set(&DataKey::Token, &token);
+    }
+
+    /// The token (USDC) address this contract was deployed with.
+    pub fn token(env: Env) -> Address {
+        token_address(&env)
+    }
+
+    /// Lock `amount_per_share * share_count` of the token from `sender` and return the new lifafa id.
     ///
     /// `expiry` is the claim window in seconds from now; `None` means 24 hours.
     pub fn create(
         env: Env,
         sender: Address,
-        token: Address,
         amount_per_share: i128,
         share_count: u32,
         expiry: Option<u64>,
@@ -104,7 +135,7 @@ impl LifafaContract {
 
         // 3. Pull the full amount from the sender into this contract.
         let this = env.current_contract_address();
-        token::TokenClient::new(&env, &token).transfer(&sender, &this, &total);
+        token::TokenClient::new(&env, &token_address(&env)).transfer(&sender, &this, &total);
 
         // 4. Save the lifafa under a fresh id.
         let id: u64 = env.storage().instance().get(&DataKey::NextId).unwrap_or(0);
@@ -113,7 +144,6 @@ impl LifafaContract {
         let expires_at = env.ledger().timestamp() + window;
         let lifafa = Lifafa {
             sender: sender.clone(),
-            token: token.clone(),
             amount_per_share,
             share_count,
             claimed_count: 0,
@@ -123,15 +153,12 @@ impl LifafaContract {
         env.storage().persistent().set(&key, &lifafa);
 
         // 5. Keep the data alive for the whole claim window, plus a grace period for refund.
-        let live_for = (window / SECS_PER_LEDGER) as u32 + REFUND_GRACE_LEDGERS;
-        env.storage().persistent().extend_ttl(&key, live_for, live_for);
-        env.storage().instance().extend_ttl(live_for, live_for);
+        keep_alive(&env, &key, expires_at);
 
         // 6. Tell the world (the web app listens for this).
         Created {
             lifafa_id: id,
             sender,
-            token,
             amount_per_share,
             share_count,
             expires_at,
@@ -140,6 +167,79 @@ impl LifafaContract {
 
         id
     }
+
+    /// Claim one share of lifafa `lifafa_id` for `claimer`. Returns the amount paid.
+    pub fn claim(env: Env, lifafa_id: u64, claimer: Address) -> i128 {
+        // 1. The claimer must sign: nobody can claim on someone else's behalf.
+        claimer.require_auth();
+
+        // 2. Load the lifafa and check the rules.
+        let key = DataKey::Lifafa(lifafa_id);
+        let mut lifafa = load(&env, lifafa_id);
+
+        if env.ledger().timestamp() >= lifafa.expires_at {
+            panic_with_error!(&env, Error::Expired);
+        }
+        if lifafa.claimed_count >= lifafa.share_count {
+            panic_with_error!(&env, Error::AllClaimed);
+        }
+        let claimed_key = DataKey::Claimed(lifafa_id, claimer.clone());
+        if env.storage().persistent().has(&claimed_key) {
+            panic_with_error!(&env, Error::AlreadyClaimed);
+        }
+
+        // 3. Record the claim first, then pay.
+        lifafa.claimed_count += 1;
+        env.storage().persistent().set(&key, &lifafa);
+        env.storage().persistent().set(&claimed_key, &true);
+
+        // 4. Keep both entries alive until expiry + refund grace.
+        keep_alive(&env, &key, lifafa.expires_at);
+        keep_alive(&env, &claimed_key, lifafa.expires_at);
+
+        // 5. Pay exactly one share from the contract to the claimer.
+        let amount = lifafa.amount_per_share;
+        token::TokenClient::new(&env, &token_address(&env)).transfer(
+            &env.current_contract_address(),
+            &claimer,
+            &amount,
+        );
+
+        Claimed {
+            lifafa_id,
+            claimer,
+            amount,
+            claimed_count: lifafa.claimed_count,
+        }
+        .publish(&env);
+
+        amount
+    }
+
+    /// Read-only: the current state of a lifafa (used by the web app).
+    pub fn get_lifafa(env: Env, lifafa_id: u64) -> Lifafa {
+        load(&env, lifafa_id)
+    }
+}
+
+fn token_address(env: &Env) -> Address {
+    env.storage().instance().get(&DataKey::Token).unwrap()
+}
+
+fn load(env: &Env, lifafa_id: u64) -> Lifafa {
+    env.storage()
+        .persistent()
+        .get(&DataKey::Lifafa(lifafa_id))
+        .unwrap_or_else(|| panic_with_error!(env, Error::NotFound))
+}
+
+/// Extend the TTL of `key` (and the contract instance) so it lives until
+/// `expires_at` plus the refund grace period.
+fn keep_alive(env: &Env, key: &DataKey, expires_at: u64) {
+    let secs_left = expires_at.saturating_sub(env.ledger().timestamp());
+    let live_for = (secs_left / SECS_PER_LEDGER) as u32 + REFUND_GRACE_LEDGERS;
+    env.storage().persistent().extend_ttl(key, live_for, live_for);
+    env.storage().instance().extend_ttl(live_for, live_for);
 }
 
 mod test;

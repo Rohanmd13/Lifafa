@@ -17,3 +17,6 @@ dist/
 # Windows / editor junk
 Thumbs.db
 .vscode/
+
+# Soroban test snapshots (regenerated on every cargo test)
+test_snapshots/
