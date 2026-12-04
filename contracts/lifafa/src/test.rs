@@ -48,6 +48,13 @@ fn err(e: Error) -> soroban_sdk::Error {
     soroban_sdk::Error::from(e)
 }
 
+/// USDC balances of the given addresses plus the contract, to prove "no money moved".
+fn balances(s: &Setup, who: &[&Address]) -> std::vec::Vec<i128> {
+    let mut v: std::vec::Vec<i128> = who.iter().map(|a| s.usdc.balance(a)).collect();
+    v.push(s.usdc.balance(&s.contract_id));
+    v
+}
+
 fn ttl(s: &Setup, key: &DataKey) -> u32 {
     s.env.as_contract(&s.contract_id, || s.env.storage().persistent().get_ttl(key))
 }
@@ -72,6 +79,7 @@ fn get_lifafa_returns_state() {
             share_count: 10,
             claimed_count: 0,
             expires_at: START + 6 * 3600,
+            refunded: false,
         }
     );
 }
@@ -376,6 +384,184 @@ fn claim_emits_event() {
             claimer: friend,
             amount: 2 * ONE_USDC,
             claimed_count: 1,
+        }
+        .to_xdr(&s.env, &s.contract_id)]
+    );
+}
+
+#[test]
+fn sender_cannot_claim_own_lifafa() {
+    let s = setup();
+    let id = s.client.create(&s.sender, &ONE_USDC, &3, &None);
+    let before = balances(&s, &[&s.sender]);
+
+    assert_eq!(s.client.try_claim(&id, &s.sender), Err(Ok(err(Error::SenderCannotClaim))));
+    assert_eq!(balances(&s, &[&s.sender]), before);
+    assert_eq!(s.client.get_lifafa(&id).claimed_count, 0);
+}
+
+// ───────────────────────────────── refund ─────────────────────────────────
+
+/// 4 shares of 5 USDC (20 USDC locked), 1-hour window.
+fn lifafa_4x5(s: &Setup) -> u64 {
+    s.client.create(&s.sender, &(5 * ONE_USDC), &4, &Some(3600))
+}
+
+#[test]
+fn refund_returns_unclaimed_balance_to_sender_after_some_claims() {
+    let s = setup();
+    let id = lifafa_4x5(&s);
+    s.client.claim(&id, &Address::generate(&s.env));
+    s.client.claim(&id, &Address::generate(&s.env));
+
+    s.env.ledger().set_timestamp(START + 3600); // exactly at expiry
+    let back = s.client.refund(&id);
+
+    // 2 shares left x 5 USDC = 10 USDC back. Sender: 1000 - 20 + 10 = 990.
+    assert_eq!(back, 10 * ONE_USDC);
+    assert_eq!(s.usdc.balance(&s.sender), 990 * ONE_USDC);
+    assert_eq!(s.usdc.balance(&s.contract_id), 0);
+    assert!(s.client.get_lifafa(&id).refunded);
+}
+
+#[test]
+fn refund_with_no_claims_returns_everything() {
+    let s = setup();
+    let id = lifafa_4x5(&s);
+    s.env.ledger().set_timestamp(START + 10 * 3600);
+    assert_eq!(s.client.refund(&id), 20 * ONE_USDC);
+    assert_eq!(s.usdc.balance(&s.sender), 1_000 * ONE_USDC);
+}
+
+#[test]
+fn refund_requires_sender_signature() {
+    let s = setup();
+    let id = lifafa_4x5(&s);
+    s.env.ledger().set_timestamp(START + 3600);
+    s.client.refund(&id);
+
+    let auths = s.env.auths();
+    let (who, invocation) = &auths[0];
+    assert_eq!(who, &s.sender);
+    assert_eq!(
+        invocation.function,
+        AuthorizedFunction::Contract((
+            s.contract_id.clone(),
+            Symbol::new(&s.env, "refund"),
+            (id,).into_val(&s.env),
+        ))
+    );
+}
+
+#[test]
+fn refund_before_expiry_is_rejected() {
+    let s = setup();
+    let id = lifafa_4x5(&s);
+    let before = balances(&s, &[&s.sender]);
+
+    s.env.ledger().set_timestamp(START + 3600 - 1);
+    assert_eq!(s.client.try_refund(&id), Err(Ok(err(Error::RefundTooEarly))));
+    assert_eq!(balances(&s, &[&s.sender]), before);
+    assert!(!s.client.get_lifafa(&id).refunded);
+}
+
+#[test]
+fn refund_signed_by_someone_else_is_rejected() {
+    let s = setup();
+    let id = lifafa_4x5(&s);
+    let thief = Address::generate(&s.env);
+    s.env.ledger().set_timestamp(START + 3600);
+    let before = balances(&s, &[&s.sender, &thief]);
+
+    let r = s
+        .client
+        .mock_auths(&[MockAuth {
+            address: &thief,
+            invoke: &MockAuthInvoke {
+                contract: &s.contract_id,
+                fn_name: "refund",
+                args: (id,).into_val(&s.env),
+                sub_invokes: &[],
+            },
+        }])
+        .try_refund(&id);
+
+    assert!(r.is_err());
+    assert_eq!(balances(&s, &[&s.sender, &thief]), before);
+    assert!(!s.client.get_lifafa(&id).refunded);
+}
+
+#[test]
+fn refund_without_any_signature_is_rejected() {
+    let s = setup();
+    let id = lifafa_4x5(&s);
+    s.env.ledger().set_timestamp(START + 3600);
+    let before = balances(&s, &[&s.sender]);
+
+    s.env.set_auths(&[]);
+    assert!(s.client.try_refund(&id).is_err());
+    assert_eq!(balances(&s, &[&s.sender]), before);
+}
+
+#[test]
+fn refund_twice_is_rejected() {
+    let s = setup();
+    let id = lifafa_4x5(&s);
+    s.env.ledger().set_timestamp(START + 3600);
+    s.client.refund(&id);
+    let before = balances(&s, &[&s.sender]);
+
+    assert_eq!(s.client.try_refund(&id), Err(Ok(err(Error::AlreadyRefunded))));
+    assert_eq!(balances(&s, &[&s.sender]), before);
+}
+
+#[test]
+fn refund_after_all_shares_claimed_is_rejected() {
+    let s = setup();
+    let id = lifafa_4x5(&s);
+    for _ in 0..4 {
+        s.client.claim(&id, &Address::generate(&s.env));
+    }
+    s.env.ledger().set_timestamp(START + 3600);
+    let before = balances(&s, &[&s.sender]);
+
+    assert_eq!(s.client.try_refund(&id), Err(Ok(err(Error::NothingToRefund))));
+    assert_eq!(balances(&s, &[&s.sender]), before);
+    assert!(!s.client.get_lifafa(&id).refunded);
+}
+
+#[test]
+fn refund_unknown_lifafa_is_rejected() {
+    let s = setup();
+    assert_eq!(s.client.try_refund(&9), Err(Ok(err(Error::NotFound))));
+}
+
+#[test]
+fn refund_only_touches_its_own_lifafa() {
+    let s = setup();
+    let a = lifafa_4x5(&s);
+    let _b = lifafa_4x5(&s);
+    s.env.ledger().set_timestamp(START + 3600);
+
+    s.client.refund(&a);
+    // Lifafa b's 20 USDC is still locked in the contract.
+    assert_eq!(s.usdc.balance(&s.contract_id), 20 * ONE_USDC);
+}
+
+#[test]
+fn refund_emits_event() {
+    let s = setup();
+    let id = lifafa_4x5(&s);
+    s.client.claim(&id, &Address::generate(&s.env));
+    s.env.ledger().set_timestamp(START + 3600);
+    s.client.refund(&id);
+
+    assert_eq!(
+        s.env.events().all().filter_by_contract(&s.contract_id),
+        [Refunded {
+            lifafa_id: id,
+            sender: s.sender.clone(),
+            amount: 15 * ONE_USDC,
         }
         .to_xdr(&s.env, &s.contract_id)]
     );

@@ -4,7 +4,7 @@
 //! The token is fixed once at deploy time (`__constructor`). There is no admin,
 //! no upgrade function and no fee logic.
 //!
-//! Implemented so far: `create`, `claim`, `get_lifafa`. `refund` comes next.
+//! Functions: `create`, `claim`, `refund`, `get_lifafa`, `token`.
 
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token,
@@ -37,6 +37,10 @@ pub enum Error {
     Expired = 6,
     AllClaimed = 7,
     AlreadyClaimed = 8,
+    SenderCannotClaim = 9,
+    RefundTooEarly = 10,
+    AlreadyRefunded = 11,
+    NothingToRefund = 12,
 }
 
 /// Everything the contract remembers about one lifafa.
@@ -49,6 +53,8 @@ pub struct Lifafa {
     pub claimed_count: u32,
     /// Ledger timestamp (unix seconds) at which claims stop and refund opens.
     pub expires_at: u64,
+    /// True once the sender has taken back the unclaimed balance.
+    pub refunded: bool,
 }
 
 /// Keys used to store data in the contract.
@@ -88,6 +94,17 @@ pub struct Claimed {
     pub amount: i128,
     /// How many shares have been claimed so far, including this one.
     pub claimed_count: u32,
+}
+
+/// Emitted when the sender takes back the unclaimed balance.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Refunded {
+    #[topic]
+    pub lifafa_id: u64,
+    #[topic]
+    pub sender: Address,
+    pub amount: i128,
 }
 
 #[contract]
@@ -148,6 +165,7 @@ impl LifafaContract {
             share_count,
             claimed_count: 0,
             expires_at,
+            refunded: false,
         };
         let key = DataKey::Lifafa(id);
         env.storage().persistent().set(&key, &lifafa);
@@ -177,6 +195,9 @@ impl LifafaContract {
         let key = DataKey::Lifafa(lifafa_id);
         let mut lifafa = load(&env, lifafa_id);
 
+        if claimer == lifafa.sender {
+            panic_with_error!(&env, Error::SenderCannotClaim);
+        }
         if env.ledger().timestamp() >= lifafa.expires_at {
             panic_with_error!(&env, Error::Expired);
         }
@@ -210,6 +231,50 @@ impl LifafaContract {
             claimer,
             amount,
             claimed_count: lifafa.claimed_count,
+        }
+        .publish(&env);
+
+        amount
+    }
+
+    /// After expiry, send the unclaimed balance back to the original sender. Returns the amount.
+    ///
+    /// There is deliberately no recipient parameter: the money can only go to the saved sender.
+    pub fn refund(env: Env, lifafa_id: u64) -> i128 {
+        let key = DataKey::Lifafa(lifafa_id);
+        let mut lifafa = load(&env, lifafa_id);
+
+        // 1. Only the original sender can trigger their refund.
+        lifafa.sender.require_auth();
+
+        // 2. Check the rules.
+        if env.ledger().timestamp() < lifafa.expires_at {
+            panic_with_error!(&env, Error::RefundTooEarly);
+        }
+        if lifafa.refunded {
+            panic_with_error!(&env, Error::AlreadyRefunded);
+        }
+        let shares_left = lifafa.share_count - lifafa.claimed_count;
+        if shares_left == 0 {
+            panic_with_error!(&env, Error::NothingToRefund);
+        }
+        // Cannot overflow: it is at most the total that `create` already computed.
+        let amount = lifafa.amount_per_share * shares_left as i128;
+
+        // 3. Mark as refunded first, then pay.
+        lifafa.refunded = true;
+        env.storage().persistent().set(&key, &lifafa);
+
+        token::TokenClient::new(&env, &token_address(&env)).transfer(
+            &env.current_contract_address(),
+            &lifafa.sender,
+            &amount,
+        );
+
+        Refunded {
+            lifafa_id,
+            sender: lifafa.sender,
+            amount,
         }
         .publish(&env);
 
