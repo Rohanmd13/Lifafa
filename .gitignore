@@ -1,0 +1,19 @@
+# Rust / Soroban build output
+target/
+debug/
+**/*.rs.bk
+
+# Web app
+node_modules/
+dist/
+.next/
+
+# Secrets — never upload these
+.env
+.env.*
+.stellar/
+*.pem
+
+# Windows / editor junk
+Thumbs.db
+.vscode/
