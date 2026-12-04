@@ -1,0 +1,56 @@
+# Lifafa — project rules for Claude Code
+
+Lifafa lets someone send money to a whole WhatsApp/Telegram group as one link.
+The sender locks USDC in a Soroban contract; the first N wallets to claim each get
+one equal share; whatever is left goes back to the sender after expiry.
+
+Builder: Rohan M D (GitHub: Rohanmd13). Use "Rohan M D" as the author name everywhere.
+Rohan is a beginner at Rust and Soroban: explain each step simply, and give exact
+PowerShell commands (Windows) when he must run something himself.
+
+## Hard rules (from the approved Instawards SOW — do not change without asking)
+- TESTNET ONLY. Never deploy to mainnet, never use real funds or mainnet keys.
+- Contract has NO admin key, NO upgrade function, NO fee logic.
+- Shares are always EQUAL and set by the sender. No random amounts (it is a gift, not a lottery).
+- Lifafa runs no backend, holds no signing keys, stores no personal data (no names, phones, chat info).
+- Do not add features outside the SOW (no Telegram bot, no INR cash-out, no sender-approval mode,
+  no claim history) — those are later phases.
+
+## Deliverable 1 — Soroban contract (Week 1)
+Functions:
+- `create(sender, token, amount_per_share, share_count, expiry)` — sender signs (`require_auth`);
+  share_count 1..=100; expiry default 24h; contract pulls `amount_per_share * share_count`
+  from sender via the Stellar Asset Contract (token client `transfer`).
+- `claim(lifafa_id, claimer)` — claimer signs (`require_auth`); one claim per address;
+  rejected after expiry or when shares run out; pays exactly one share.
+- `refund(lifafa_id)` — only after expiry; remaining balance goes ONLY to the original sender.
+Also: extend storage TTL to cover each claim window; emit an event on create, claim, refund;
+unit tests for every function.
+
+Toolchain: Rust >= 1.84, target `wasm32v1-none`, Stellar CLI, latest `soroban-sdk`.
+In unit tests, use a test Stellar Asset Contract (`env.register_stellar_asset_contract_v2`)
+as the token.
+
+## Deliverable 2 — claim web app (Weeks 2–3)
+Create page + claim page (opens from WhatsApp/Telegram link, claim in two taps).
+Passkey smart wallets via Smart Account Kit; classic wallets (Freighter, xBull, LOBSTR) via
+Stellar Wallets Kit; USDC trustline prompt; festival covers.
+Build order: core create/claim with classic wallets FIRST, then passkeys, then fee sponsorship
+via OpenZeppelin Relayer (Stellar Channels testnet) with a self-paid fallback LAST.
+State is read from the contract via Stellar RPC. Static site, no database.
+
+## Deliverable 3 — misuse tests + end-to-end (Weeks 3–4)
+Tests that must all be REJECTED: repeat claim from same address, claim after expiry,
+claim after shares run out, claim without claimer signature, refund before expiry,
+refund to anyone other than the sender.
+Then full create → share → claim → refund runs on testnet (Android + iPhone, both wallet types),
+and a public testnet app.
+
+## Evidence to keep as we go (needed on Day 30)
+Save every testnet contract address and transaction hash (create, claim, refund,
+fee-sponsored claim) in `EVIDENCE.md` at the repo root, with a Stellar explorer link for each.
+
+## Working style
+- Small steps. After each step, run `cargo test` (contract) or the app's tests, and show the result.
+- Commit after each working step with a clear message.
+- Never commit secret keys, `.env` files or seed phrases.
