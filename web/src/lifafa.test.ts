@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractErrorName } from "./lifafa";
+import { contractErrorName, errorText } from "./lifafa";
 
 describe("contractErrorName", () => {
   it("names contract errors", () => {
@@ -9,5 +9,13 @@ describe("contractErrorName", () => {
 
   it("returns undefined for other errors", () => {
     expect(contractErrorName(new Error("network down"))).toBeUndefined();
+  });
+});
+
+describe("errorText", () => {
+  it("reads Errors, strings and wallet error objects", () => {
+    expect(errorText(new Error("boom"))).toBe("boom");
+    expect(errorText("plain")).toBe("plain");
+    expect(errorText({ code: -4, message: "The user rejected this request." })).toBe("The user rejected this request.");
   });
 });

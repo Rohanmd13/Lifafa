@@ -1,6 +1,7 @@
 // Live check against Stellar TESTNET (needs internet). Read-only: nothing is signed or sent.
 import { describe, expect, it } from "vitest";
-import { contractErrorName, getLifafa } from "./lifafa";
+import { contractErrorName, getLifafa, simulateCreate } from "./lifafa";
+import { checkCreateInput } from "./createInput";
 
 describe("getLifafa on testnet", () => {
   it("reads lifafa #0 (the Deliverable 1 run in EVIDENCE.md)", async () => {
@@ -15,5 +16,14 @@ describe("getLifafa on testnet", () => {
   it("throws NotFound for a lifafa that does not exist", async () => {
     const err = await getLifafa(999_999n).catch((e) => e);
     expect(contractErrorName(err)).toBe("NotFound");
+  }, 30_000);
+});
+
+describe("simulateCreate on testnet (dry run, nothing signed or sent)", () => {
+  it("lifafa-dev could create a 1-share, 0.0000001 USDC lifafa for 5 minutes", async () => {
+    const input = checkCreateInput("0.0000001", "1", 300);
+    if (!input.ok) throw new Error(input.error);
+    const nextId = await simulateCreate("GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2", input.value);
+    expect(nextId).toBeGreaterThanOrEqual(1n); // lifafa #0 already exists
   }, 30_000);
 });

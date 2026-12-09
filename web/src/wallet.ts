@@ -60,3 +60,10 @@ export async function networkNote(wallet: ConnectedWallet): Promise<string | und
   }
   return walletNetworkNote(wallet.walletId, passphrase);
 }
+
+/** Signer for the contract client: asks the connected wallet, always for TESTNET. */
+export const signWithWallet: import("./lifafa").SignTransaction = (xdr, opts) =>
+  StellarWalletsKit.signTransaction(xdr, {
+    networkPassphrase: opts?.networkPassphrase,
+    address: opts?.address,
+  });
