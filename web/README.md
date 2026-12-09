@@ -12,12 +12,29 @@ Stack: Vite + plain TypeScript. One `index.html` with simple path routing:
 
 When hosted, the static host needs one rule: send every path to `index.html`.
 
+## Contract bindings
+
+`packages/lifafa` is generated from the live testnet contract. Do not edit it by hand.
+If the contract changes, regenerate and rebuild:
+
+```powershell
+npm run bindings:generate
+npm run bindings:build
+```
+
+Note: when the contract rejects a call, the bindings' `tx.result` does **not** throw; it returns
+an empty error object. `src/lifafa.ts` checks the simulation first and throws the real contract
+error (e.g. `Error(Contract, #5)` = `NotFound`).
+
+Colours live in CSS variables at the top of `src/style.css`; change them there to apply the brand.
+
 ## Run it (Windows PowerShell)
 
 ```powershell
 cd C:\dev\lifafa\web
-npm install      # first time only
-npm test         # unit tests
+npm run bindings:build   # first time only: build the contract bindings (web\packages\lifafa)
+npm install               # first time only
+npm test                  # unit tests + a read-only testnet check (needs internet)
 npm run dev      # open http://localhost:5173
 npm run build    # production files in web\dist
 ```
@@ -26,7 +43,7 @@ npm run build    # production files in web\dist
 
 Part 1: create page (classic wallets only)
 1. [x] Scaffold Vite + TS app, path router, tests
-2. [ ] TypeScript bindings from the live contract (`stellar contract bindings typescript`)
+2. [x] TypeScript bindings from the live contract (`stellar contract bindings typescript`)
 3. [ ] Wallet connect via Stellar Wallets Kit: Freighter, xBull, LOBSTR (testnet).
        If LOBSTR cannot sign on testnet: no workaround; note it in EVIDENCE.md, keep it in the list.
 4. [ ] Create form: amount per share, share count (1–100), expiry; sign, submit, show `/l/<id>` link
