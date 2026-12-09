@@ -58,3 +58,30 @@ claimer-1 `10000000`, claimer-2 `10000000`, contract `0`.
 
 Final `get_lifafa(0)`:
 `{"amount_per_share":"10000000","claimed_count":2,"expires_at":1796385542,"refunded":true,"sender":"GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2","share_count":3}`
+
+## Deliverable 2 — web app
+
+### Wallet check: can LOBSTR sign on testnet? (checked 2026-12-10)
+
+Rule (web/README.md): if LOBSTR cannot sign on testnet, do **not** work around it; record it here and
+keep LOBSTR in the wallet list.
+
+What was checked:
+
+| Source | Finding |
+|---|---|
+| Stellar Wallets Kit 2.8.0, `modules/lobstr` source | `signTransaction` **ignores the network passphrase** (logs "Lobstr doesn't allow specifying the network that should be used"). `getNetwork()` is not supported. |
+| `@lobstrco/signer-extension-api` 2.0.0 (used by the kit): README, CHANGELOG, type definitions | No mention of testnet, mainnet or a network passphrase anywhere. |
+| LOBSTR signer-extension-api README on GitHub (v3.0.0, latest) | Its new `network` option picks a **blockchain** (Stellar, XRP Ledger, Solana), not testnet vs mainnet. No testnet mention. |
+| LOBSTR help-centre articles on the signer extension | Signing is approved in the LOBSTR mobile app; no testnet mention. |
+
+Result so far: **LOBSTR has no documented way to sign for Stellar testnet.** The app cannot ask it for
+testnet, and the extension does not report its network. Freighter/Varial (reports its network) and xBull
+(signs with the testnet passphrase we pass) both support testnet.
+
+What the app does: LOBSTR stays in the wallet list. After connecting with LOBSTR the page shows:
+"LOBSTR does not say which network it signs for, and its docs do not mention Testnet. Signing may fail
+here. If it does, use Freighter or xBull." No workaround.
+
+Still to confirm: a real LOBSTR signing attempt (phone app + extension) once the create form exists
+(step 4). Result will be added here.

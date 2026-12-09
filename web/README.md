@@ -44,7 +44,7 @@ npm run build    # production files in web\dist
 Part 1: create page (classic wallets only)
 1. [x] Scaffold Vite + TS app, path router, tests
 2. [x] TypeScript bindings from the live contract (`stellar contract bindings typescript`)
-3. [ ] Wallet connect via Stellar Wallets Kit: Freighter, xBull, LOBSTR (testnet).
+3. [x] Wallet connect via Stellar Wallets Kit: Freighter, xBull, LOBSTR (testnet).
        If LOBSTR cannot sign on testnet: no workaround; note it in EVIDENCE.md, keep it in the list.
 4. [ ] Create form: amount per share, share count (1–100), expiry; sign, submit, show `/l/<id>` link
 5. [ ] Real testnet create from the browser, recorded in EVIDENCE.md
@@ -55,3 +55,12 @@ Later:
 - Festival covers
 - Passkey smart wallets (Smart Account Kit)
 - Fee sponsorship (OpenZeppelin Relayer, self-paid fallback)
+- Smaller bundle: the kit uses stellar-sdk 17 and the bindings use 16, so two copies ship today
+- Replace the placeholder favicon (`public/favicon.svg`) with the brand icon
+
+## Wallet notes
+- Freighter is now called **Varial** in Stellar Wallets Kit 2.x (module `modules/varial`).
+- Freighter/Varial can report its network, so the page warns if it is not on Testnet.
+- xBull cannot report its network but signs with the Testnet passphrase we pass.
+- LOBSTR ignores the passphrase and cannot report its network; see EVIDENCE.md.
+- The kit remembers the connected **public** address in this browser's localStorage (no keys).

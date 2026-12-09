@@ -10,6 +10,9 @@
   --color-on-primary: #ffffff;  /* text on primary */
   --color-border: #ead9c6;      /* card borders */
   --color-error: #b00020;       /* error messages */
+  --color-warning-bg: #fff4d6;  /* warning box background */
+  --color-warning-text: #6b4e00;
+  --color-note-bg: #fbeee6;     /* info box background */
   --color-banner-bg: #b3261e;   /* TESTNET banner */
   --color-banner-text: #ffffff;
 }
@@ -55,3 +58,30 @@ dl {
 }
 dt { color: var(--color-muted); }
 dd { margin: 0; font-weight: 600; }
+
+.btn {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-secondary {
+  background: transparent;
+  color: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  padding: 8px 16px;
+  font-size: 0.9rem;
+}
+.warning, .note {
+  padding: 8px 12px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.warning { background: var(--color-warning-bg); color: var(--color-warning-text); }
+.note { background: var(--color-note-bg); }

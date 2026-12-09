@@ -1,0 +1,6 @@
+<!-- Placeholder favicon (a red envelope = "lifafa"). Replace with the brand icon later. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="4" y="12" width="56" height="40" rx="6" fill="#b3261e"/>
+  <path d="M4 18 L32 38 L60 18" fill="none" stroke="#f6c453" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="32" cy="38" r="5" fill="#f6c453"/>
+</svg>
