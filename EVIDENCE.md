@@ -61,6 +61,24 @@ Final `get_lifafa(0)`:
 
 ## Deliverable 2 — web app
 
+### First create from the web app (lifafa id `1`)
+
+Created on the create page (`web/`, http://localhost:5173/) with **Varial (formerly Freighter)** on testnet,
+signed in the wallet and submitted through Stellar RPC. Verified on chain with `getTransaction` and
+`get_lifafa(1)`.
+
+Settings: 3 shares × 1 USDC (`10000000` units) = 3 USDC locked, expiry "5 minutes (testing)" (300 s).
+
+| Item | Value | Link |
+|---|---|---|
+| Sender (Varial wallet) | `GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE` | [stellar.expert](https://stellar.expert/explorer/testnet/account/GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE) |
+| `create` tx (status SUCCESS, ledger `6167294`, 2026-12-09T23:48:40Z) | `bb8f6155dd48d874ef1f9757caa48ed25941d4a32a1c365f86f811f22839d715` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/bb8f6155dd48d874ef1f9757caa48ed25941d4a32a1c365f86f811f22839d715) |
+| Lifafa contract | `CC36252ASJETXEMRK5KDPCIVRG7T3FGIVHSNBNMC7J77HFMWFJTHYCFV` | [stellar.expert](https://stellar.expert/explorer/testnet/contract/CC36252ASJETXEMRK5KDPCIVRG7T3FGIVHSNBNMC7J77HFMWFJTHYCFV) |
+
+`get_lifafa(1)` right after create:
+`{"amount_per_share":"10000000","claimed_count":0,"expires_at":1796860420,"refunded":false,"sender":"GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE","share_count":3}`
+(`expires_at` 1796860420 = 2026-12-09T23:53:40Z, exactly 300 s after the create.)
+
 ### Wallet check: can LOBSTR sign on testnet? (checked 2026-12-10)
 
 Rule (web/README.md): if LOBSTR cannot sign on testnet, do **not** work around it; record it here and

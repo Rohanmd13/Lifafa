@@ -47,7 +47,7 @@ Part 1: create page (classic wallets only)
 3. [x] Wallet connect via Stellar Wallets Kit: Freighter, xBull, LOBSTR (testnet).
        If LOBSTR cannot sign on testnet: no workaround; note it in EVIDENCE.md, keep it in the list.
 4. [x] Create form: amount per share, share count (1–100), expiry; sign, submit, show `/l/<id>` link
-5. [ ] Real testnet create from the browser, recorded in EVIDENCE.md
+5. [x] Real testnet create from the browser, recorded in EVIDENCE.md
 
 Later:
 - Claim page at `/l/<id>` (with USDC trustline prompt for claimers)
