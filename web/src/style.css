@@ -1,0 +1,23 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #fff8f0;
+  color: #222;
+}
+.testnet-banner {
+  background: #b3261e;
+  color: #fff;
+  text-align: center;
+  font-size: 0.85rem;
+  padding: 6px;
+  font-weight: 600;
+}
+main {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+h1 { color: #b3261e; }
+.muted { color: #666; }
+a { color: #b3261e; }
