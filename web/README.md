@@ -51,7 +51,7 @@ Part 1: create page (classic wallets only)
 
 Part 2: claim page at `/l/<id>` (classic wallets only)
 1. [x] Show the lifafa without a wallet: amount each, shares left, countdown (network clock), end states
-2. [ ] Shared wallet card; checks: account on testnet, USDC trustline, sender can't claim, dry-run "already claimed"
+2. [x] Shared wallet card; checks: account on testnet, USDC trustline, sender can't claim, dry-run "already claimed"
 3. [ ] USDC trustline prompt ("Add USDC to my wallet") + "Get test XLM" Friendbot button (testnet only)
 4. [ ] Claim: sign, send via Stellar RPC, show amount + tx link
 5. [ ] Real run: empty second Varial account (Friendbot -> trustline -> claim) + sender-can't-claim check, in EVIDENCE.md

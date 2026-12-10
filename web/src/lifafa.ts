@@ -47,6 +47,14 @@ export async function simulateCreate(sender: string, input: CreateInput): Promis
   return tx.result;
 }
 
+/** Dry run of `claim` on testnet: nothing is signed or sent. Returns the amount it WOULD pay,
+ *  or throws the contract's refusal (e.g. Error(Contract, #8) = AlreadyClaimed). */
+export async function simulateClaim(lifafaId: bigint, claimer: string): Promise<bigint> {
+  const tx = await client(claimer).claim({ lifafa_id: lifafaId, claimer });
+  throwIfSimulationFailed(tx);
+  return tx.result;
+}
+
 export type CreateResult = { lifafaId: bigint; txHash: string };
 
 /**

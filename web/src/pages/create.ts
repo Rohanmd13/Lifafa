@@ -1,25 +1,11 @@
 // Create page: connect a wallet, fill the form, see the total, sign, get the share link.
 import { config } from "../config";
 import { checkCreateInput, DEFAULT_EXPIRY_SECONDS, EXPIRY_OPTIONS, MAX_SHARES } from "../createInput";
-import { formatUsdc, shortAddress } from "../format";
+import { formatUsdc } from "../format";
 import { createLifafa, errorText } from "../lifafa";
 import { claimPath } from "../router";
-import { getUsdcStatus } from "../usdc";
-import {
-  connectWallet,
-  disconnectWallet,
-  networkNote,
-  restoreWallet,
-  signWithWallet,
-  type ConnectedWallet,
-} from "../wallet";
-
-/** What the form needs to know about the wallet. */
-type WalletState = {
-  wallet?: ConnectedWallet;
-  balance?: bigint; // USDC units; undefined = unknown / no trustline
-  networkOk: boolean; // false when the wallet says it is NOT on testnet
-};
+import { signWithWallet } from "../wallet";
+import { mountWalletCard, usdcBalance, type WalletState } from "../walletCard";
 
 export function renderCreate(root: HTMLElement): void {
   root.innerHTML = `
@@ -57,20 +43,20 @@ export function renderCreate(root: HTMLElement): void {
     <section class="card" id="result" hidden></section>
   `;
 
-  const state: WalletState = { networkOk: true };
   const form = root.querySelector<HTMLFormElement>("#create-form")!;
-  const walletBody = root.querySelector<HTMLElement>("#wallet-body")!;
   const resultCard = root.querySelector<HTMLElement>("#result")!;
 
-  const refreshForm = () => updateForm(form, state);
+  const card = mountWalletCard(root.querySelector<HTMLElement>("#wallet-body")!, {
+    showUsdcHelp: true,
+    onChange: (state) => updateForm(form, state),
+  });
+  const refreshForm = () => updateForm(form, card.state);
   form.addEventListener("input", refreshForm);
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    void submit(form, state, resultCard, () => refreshWallet(walletBody, state, refreshForm));
+    void submit(form, card.state, resultCard, () => void card.refresh());
   });
-
   refreshForm();
-  void startWallet(walletBody, state, refreshForm);
 }
 
 // ---------- form ----------
@@ -87,7 +73,7 @@ function updateForm(form: HTMLFormElement, state: WalletState): void {
   if (button.dataset.busy === "1") return;
 
   const { amount, shares, expiry } = readForm(form);
-  const checked = checkCreateInput(amount, shares, expiry, state.balance);
+  const checked = checkCreateInput(amount, shares, expiry, usdcBalance(state));
 
   if (checked.ok) {
     const v = checked.value;
@@ -103,7 +89,7 @@ function updateForm(form: HTMLFormElement, state: WalletState): void {
   let enabled = checked.ok;
   if (!state.wallet) [label, enabled] = ["Connect a wallet first", false];
   else if (!state.networkOk) [label, enabled] = ["Switch your wallet to Testnet", false];
-  else if (state.balance === undefined) [label, enabled] = ["Needs test USDC (see wallet)", false];
+  else if (usdcBalance(state) === undefined) [label, enabled] = ["Needs test USDC (see wallet)", false];
   else if (checked.ok) label = `Lock ${formatUsdc(checked.value.total)} USDC and create`;
   button.textContent = label;
   button.disabled = !enabled;
@@ -122,7 +108,7 @@ async function submit(
   if (!wallet || button.dataset.busy === "1") return;
 
   const { amount, shares, expiry } = readForm(form);
-  const checked = checkCreateInput(amount, shares, expiry, state.balance);
+  const checked = checkCreateInput(amount, shares, expiry, usdcBalance(state));
   if (!checked.ok) return;
 
   const setBusy = (busy: boolean, text = "") => {
@@ -199,109 +185,4 @@ function showResult(card: HTMLElement, lifafaId: bigint, txHash: string, total: 
 
   card.hidden = false;
   card.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-// ---------- wallet card ----------
-
-async function startWallet(box: HTMLElement, state: WalletState, onChange: () => void): Promise<void> {
-  const saved = await restoreWallet();
-  if (saved) {
-    state.wallet = saved;
-    await refreshWallet(box, state, onChange);
-  } else {
-    showDisconnected(box, state, onChange);
-  }
-}
-
-function showDisconnected(box: HTMLElement, state: WalletState, onChange: () => void, error?: string): void {
-  state.wallet = undefined;
-  state.balance = undefined;
-  state.networkOk = true;
-  onChange();
-  box.innerHTML = `
-    <p class="muted small">Freighter (now called Varial), xBull or LOBSTR, set to <strong>Testnet</strong>.</p>
-    <button type="button" class="btn" id="connect">Connect wallet</button>
-    <p class="error small" id="connect-error" hidden></p>
-  `;
-  const errorLine = box.querySelector<HTMLElement>("#connect-error")!;
-  if (error) {
-    errorLine.textContent = error;
-    errorLine.hidden = false;
-  }
-  box.querySelector<HTMLButtonElement>("#connect")!.addEventListener("click", async () => {
-    try {
-      state.wallet = await connectWallet();
-      await refreshWallet(box, state, onChange);
-    } catch (err) {
-      console.error(err);
-      showDisconnected(box, state, onChange, "Wallet not connected. Open your wallet, unlock it, and try again.");
-    }
-  });
-}
-
-/** Draw the connected wallet and (re)read its network and USDC balance. */
-async function refreshWallet(box: HTMLElement, state: WalletState, onChange: () => void): Promise<void> {
-  const wallet = state.wallet;
-  if (!wallet) return;
-  box.innerHTML = `
-    <dl>
-      <dt>Wallet</dt><dd data-f="name"></dd>
-      <dt>Address</dt><dd><a data-f="address" target="_blank" rel="noopener"></a></dd>
-      <dt>Test USDC</dt><dd data-f="balance" class="muted">Checking…</dd>
-    </dl>
-    <p class="note small" data-f="usdc-note" hidden></p>
-    <p class="warning small" data-f="network-note" hidden></p>
-    <button type="button" class="btn btn-secondary" data-f="disconnect">Disconnect</button>
-  `;
-  const f = (name: string) => box.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
-
-  f("name").textContent = wallet.walletName;
-  const link = f("address") as HTMLAnchorElement;
-  link.textContent = shortAddress(wallet.address);
-  link.title = wallet.address;
-  link.href = `${config.explorerUrl}/account/${encodeURIComponent(wallet.address)}`;
-
-  f("disconnect").addEventListener("click", async () => {
-    await disconnectWallet().catch(console.error);
-    showDisconnected(box, state, onChange);
-  });
-
-  const note = await networkNote(wallet);
-  // Only a definite "not Testnet" blocks creating; the LOBSTR note is a caution, not a block.
-  state.networkOk = !note || !/not on Testnet/.test(note);
-  if (note) {
-    f("network-note").textContent = note;
-    f("network-note").hidden = false;
-  }
-
-  const balance = f("balance");
-  const usdcNote = f("usdc-note");
-  state.balance = undefined;
-  try {
-    const status = await getUsdcStatus(wallet.address);
-    balance.classList.remove("muted");
-    if (status.kind === "ok") {
-      state.balance = status.balance;
-      balance.textContent = `${formatUsdc(status.balance)} USDC`;
-    } else if (status.kind === "noTrustline") {
-      balance.textContent = "No USDC trustline";
-      balance.classList.add("error");
-      usdcNote.textContent =
-        "This account has no USDC trustline, so it cannot hold test USDC yet. " +
-        `In your wallet, add the asset USDC with issuer ${config.usdc.issuer} (Testnet).`;
-      usdcNote.hidden = false;
-    } else {
-      balance.textContent = "Account not on Testnet";
-      balance.classList.add("error");
-      usdcNote.textContent =
-        "This address does not exist on Testnet yet. Fund it with test XLM first " +
-        "(Friendbot, or the 'Fund' button in your wallet), then add a USDC trustline.";
-      usdcNote.hidden = false;
-    }
-  } catch (err) {
-    console.error(err);
-    balance.textContent = "Could not read balance. Check your internet and reload.";
-    balance.classList.add("error");
-  }
-  onChange();
 }

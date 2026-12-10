@@ -1,6 +1,6 @@
 // Live check against Stellar TESTNET (needs internet). Read-only: nothing is signed or sent.
 import { describe, expect, it } from "vitest";
-import { contractErrorName, getLifafa, simulateCreate } from "./lifafa";
+import { contractErrorName, getLifafa, simulateClaim, simulateCreate } from "./lifafa";
 import { checkCreateInput } from "./createInput";
 
 describe("getLifafa on testnet", () => {
@@ -25,5 +25,20 @@ describe("simulateCreate on testnet (dry run, nothing signed or sent)", () => {
     if (!input.ok) throw new Error(input.error);
     const nextId = await simulateCreate("GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2", input.value);
     expect(nextId).toBeGreaterThanOrEqual(1n); // lifafa #0 already exists
+  }, 30_000);
+});
+
+describe("simulateClaim on testnet (dry run, nothing signed or sent)", () => {
+  const SENDER_1 = "GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE"; // sender of lifafa #1
+  const CLAIMER_1 = "GASKQZJVX5LT46A74MDWWI4N5PL2B6HOHJI4DDNQ4GKF6WQHLN2ELWJE";
+
+  it("the sender of lifafa #1 is refused (SenderCannotClaim)", async () => {
+    const err = await simulateClaim(1n, SENDER_1).catch((e) => e);
+    expect(contractErrorName(err)).toBe("SenderCannotClaim");
+  }, 30_000);
+
+  it("claimer-1 is refused on lifafa #1 because its 5 minutes are over (Expired)", async () => {
+    const err = await simulateClaim(1n, CLAIMER_1).catch((e) => e);
+    expect(contractErrorName(err)).toBe("Expired");
   }, 30_000);
 });

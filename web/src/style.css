@@ -13,6 +13,8 @@
   --color-warning-bg: #fff4d6;  /* warning box background */
   --color-warning-text: #6b4e00;
   --color-note-bg: #fbeee6;     /* info box background */
+  --color-ready-bg: #e6f4ea;    /* "you can claim" box */
+  --color-ready-text: #1e5b2f;
   --color-banner-bg: #b3261e;   /* TESTNET banner */
   --color-banner-text: #ffffff;
 }
@@ -114,3 +116,8 @@ input:focus, select:focus { outline: 2px solid var(--color-primary); outline-off
 .big-amount .muted { font-size: 1.1rem; font-weight: 400; }
 .status { font-weight: 600; margin: 8px 0 4px; }
 .status-open { color: var(--color-text); }
+
+.claimer-status { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; font-weight: 600; }
+.claimer-muted { color: var(--color-muted); font-weight: 400; padding-left: 0; }
+.claimer-ready { background: var(--color-ready-bg); color: var(--color-ready-text); }
+.claimer-blocked { background: var(--color-warning-bg); color: var(--color-warning-text); }
