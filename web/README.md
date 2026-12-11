@@ -57,7 +57,7 @@ Part 2: claim page at `/l/<id>` (classic wallets only)
 2. [x] Shared wallet card; checks: account on testnet, USDC trustline, sender can't claim, dry-run "already claimed"
 3. [x] USDC trustline prompt ("Add USDC to my wallet") + "Get test XLM" Friendbot button (testnet only)
 4. [x] Claim: sign, send via Stellar RPC, show amount + tx link
-5. [ ] Real run: empty second Varial account (Friendbot -> trustline -> claim) + sender-can't-claim check, in EVIDENCE.md
+5. [x] Real run: empty second Varial account (Friendbot -> trustline -> claim) + sender-can't-claim check, in EVIDENCE.md
 
 Later:
 - Sender's "Take back" button (calls `refund` after expiry)

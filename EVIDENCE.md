@@ -79,6 +79,35 @@ Settings: 3 shares × 1 USDC (`10000000` units) = 3 USDC locked, expiry "5 minut
 `{"amount_per_share":"10000000","claimed_count":0,"expires_at":1796860420,"refunded":false,"sender":"GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE","share_count":3}`
 (`expires_at` 1796860420 = 2026-12-09T23:53:40Z, exactly 300 s after the create.)
 
+### First claim from the web app (lifafa id `2`): new wallet, Friendbot → trustline → claim
+
+Run on the claim page (`/l/2`) with two **Varial** accounts on testnet: the sender, and a brand-new
+empty account as the claimer. Every hash below was verified on chain (Stellar RPC `getTransaction`
+and testnet Horizon); the two refusals were re-checked with `stellar contract invoke --send=no`.
+
+Lifafa `2`: 2 shares × 1 USDC (`10000000` units) = 2 USDC locked, expiry 24 hours
+(`expires_at` = `1797101306`, 2026-12-12T18:48:26Z).
+
+| Role | Address | Link |
+|---|---|---|
+| Sender (Varial) | `GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE` | [stellar.expert](https://stellar.expert/explorer/testnet/account/GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE) |
+| Claimer (new, empty Varial account) | `GCLCAUSJZGNQ53UNP7DPVXINPMJXY3RCD6QPNLFW53VYFJOHLT53ELNS` | [stellar.expert](https://stellar.expert/explorer/testnet/account/GCLCAUSJZGNQ53UNP7DPVXINPMJXY3RCD6QPNLFW53VYFJOHLT53ELNS) |
+
+| # | Step (in the app) | Result | Tx hash | Link |
+|---|---|---|---|---|
+| 1 | `create` by sender (create page) | lifafa `2` created, 2 USDC locked. Ledger time 2026-12-11T18:48:26Z | `4b9b9e9a821c00f143f70d4b6a65c6a77e2cd2a185edc2abfbf8b3b60feb4a5b` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/4b9b9e9a821c00f143f70d4b6a65c6a77e2cd2a185edc2abfbf8b3b60feb4a5b) |
+| 2 | Claimer connects: page says "not on Testnet yet" → **Get test XLM** (Friendbot) | `create_account`, 10000 test XLM from Friendbot. 2026-12-11T18:56:56Z | `7d925f2f7875c1dd7fbbe77c48ded71b0d73f93491bf8c99fd0a9617332d398b` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/7d925f2f7875c1dd7fbbe77c48ded71b0d73f93491bf8c99fd0a9617332d398b) |
+| 3 | Page says "no USDC trustline" → **Add USDC to my wallet** (signed in Varial) | `change_trust` USDC:GBBD…FLA5, SUCCESS, ledger `6198362`, 2026-12-11T18:57:41Z | `1574bb774882fdc25dc056a4212ed43e5b0f928f423b6c05216330527bed95f0` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/1574bb774882fdc25dc056a4212ed43e5b0f928f423b6c05216330527bed95f0) |
+| 4 | Page says "You can claim 1 USDC" → **Claim 1 USDC** (signed in Varial) | 1 USDC paid to the claimer, SUCCESS, ledger `6198416`, 2026-12-11T19:02:11Z | `d89c10bb757de4dfa6a241a2beb56992163977afa243a51185542b8e8c00db9f` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/d89c10bb757de4dfa6a241a2beb56992163977afa243a51185542b8e8c00db9f) |
+| 5 | Claimer reloads and tries again | **Refused**: page says "You already claimed your share of this lifafa." Dry run: `HostError: Error(Contract, #8)` = `AlreadyClaimed`. Rejected in simulation, so nothing was submitted and no money moved. | — (not submitted) | — |
+| 6 | Sender opens the link | **Refused**: page says "You sent this lifafa, so you can't claim from it." Dry run: `Error(Contract, #9)` = `SenderCannotClaim`. Nothing submitted. | — (not submitted) | — |
+
+(stellar.expert also shows the claim as operation `26621994007105537` of tx `26621994007105536`;
+those are its internal ids for the same transaction `d89c10bb…db9f`.)
+
+After the run: claimer's USDC balance `10000000` (1 USDC); `get_lifafa(2)`:
+`{"amount_per_share":"10000000","claimed_count":1,"expires_at":1797101306,"refunded":false,"sender":"GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE","share_count":2}`
+
 ### Wallet check: can LOBSTR sign on testnet? (checked 2026-12-10)
 
 Rule (web/README.md): if LOBSTR cannot sign on testnet, do **not** work around it; record it here and
