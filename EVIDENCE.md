@@ -61,6 +61,31 @@ Final `get_lifafa(0)`:
 
 ## Deliverable 2 — web app
 
+### Public testnet app
+
+**https://lifafa-orcin.vercel.app**: static site on Vercel (no backend, no database, no secrets),
+deployed from `github.com/Rohanmd13/Lifafa` (branch `main`, Root Directory `web/`). Testnet only.
+
+| Page | Link |
+|---|---|
+| Create page | [lifafa-orcin.vercel.app](https://lifafa-orcin.vercel.app/) |
+| Claim page (example: lifafa `2`) | [lifafa-orcin.vercel.app/l/2](https://lifafa-orcin.vercel.app/l/2) |
+
+Checked on 2026-12-12 against the live site:
+- `/`, `/l/2` and `/l/999999` all serve the app (the `/l/:id` rewrite in `web/vercel.json` works);
+  an unknown path like `/hello` returns 404; `/favicon.svg` loads.
+- WhatsApp/Telegram link preview tags present (`og:title` "Lifafa: you've got a lifafa! (testnet)").
+- In a browser: `/` shows the create form; `/l/2` reads lifafa `2` live from testnet
+  ("1 of 2 left"); no console errors or warnings.
+- Live script `assets/index-5HEglJFT.js` is the same content-hashed file as a clean-clone build of
+  commit `395dd43` made with the exact `vercel.json` commands.
+- Every Vercel build runs `npm run check:testnet`; a test build with a mainnet RPC address failed.
+- The live script contains the testnet passphrase, testnet RPC, Friendbot and the Lifafa contract id.
+  It also contains the mainnet passphrase and `horizon.stellar.org`, but only as library constants
+  (the Stellar SDK's and wallet kit's lists of networks, and an unused kit default); the app's own
+  code selects testnet everywhere.
+
+
 ### First create from the web app (lifafa id `1`)
 
 Created on the create page (`web/`, http://localhost:5173/) with **Varial (formerly Freighter)** on testnet,
