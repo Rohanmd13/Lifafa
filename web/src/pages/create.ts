@@ -4,8 +4,8 @@ import { checkCreateInput, DEFAULT_EXPIRY_SECONDS, EXPIRY_OPTIONS, MAX_SHARES } 
 import { formatUsdc } from "../format";
 import { createLifafa, errorText } from "../lifafa";
 import { claimPath } from "../router";
-import { signWithWallet } from "../wallet";
-import { mountWalletCard, usdcBalance, type WalletState } from "../walletCard";
+import { mountWalletCard, usdcBalance, type WalletCard, type WalletState } from "../walletCard";
+import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "../walletSync";
 
 export function renderCreate(root: HTMLElement): void {
   root.innerHTML = `
@@ -54,7 +54,7 @@ export function renderCreate(root: HTMLElement): void {
   form.addEventListener("input", refreshForm);
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    void submit(form, card.state, resultCard, () => void card.refresh());
+    void submit(form, card, resultCard);
   });
   refreshForm();
 }
@@ -95,12 +95,8 @@ function updateForm(form: HTMLFormElement, state: WalletState): void {
   button.disabled = !enabled;
 }
 
-async function submit(
-  form: HTMLFormElement,
-  state: WalletState,
-  resultCard: HTMLElement,
-  afterSuccess: () => void,
-): Promise<void> {
+async function submit(form: HTMLFormElement, card: WalletCard, resultCard: HTMLElement): Promise<void> {
+  const state = card.state;
   const wallet = state.wallet;
   const button = form.querySelector<HTMLButtonElement>("#create-btn")!;
   const status = form.querySelector<HTMLElement>("#create-status")!;
@@ -120,27 +116,41 @@ async function submit(
   };
 
   error.hidden = true;
+  button.textContent = "Checking your wallet…";
+  setBusy(true);
+
+  // Is the wallet still on the account (and network) shown? If not, the card updates; don't sign.
+  if (!(await card.confirmAccount())) {
+    setBusy(false);
+    error.textContent = WALLET_CHANGED_MESSAGE;
+    error.hidden = false;
+    updateForm(form, state);
+    return;
+  }
+
   button.textContent = "Waiting for your wallet…";
   setBusy(true, "Check the amount in your wallet and approve it.");
 
   try {
-    const result = await createLifafa(wallet.address, checked.value, signWithWallet, () => {
+    const result = await createLifafa(wallet.address, checked.value, card.signer(), () => {
       button.textContent = "Sending to testnet…";
       status.textContent = "Signed. Waiting for the network to confirm (a few seconds).";
     });
     setBusy(false);
     showResult(resultCard, result.lifafaId, result.txHash, checked.value.total);
-    afterSuccess();
+    void card.refresh(); // new USDC balance
   } catch (err) {
     console.error(err);
     setBusy(false);
     error.textContent = friendlyCreateError(err);
     error.hidden = false;
+    if (err instanceof WalletAccountChangedError) await card.confirmAccount(); // show the new account
   }
   updateForm(form, state);
 }
 
 function friendlyCreateError(err: unknown): string {
+  if (err instanceof WalletAccountChangedError) return WALLET_CHANGED_MESSAGE;
   const text = errorText(err);
   if (/reject|denied|declin|cancel/i.test(text)) return "You cancelled in your wallet. Nothing was sent.";
   if (/network|passphrase/i.test(text) && /mismatch|wrong|different/i.test(text)) {

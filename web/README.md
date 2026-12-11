@@ -73,3 +73,13 @@ Later:
 - xBull cannot report its network but signs with the Testnet passphrase we pass.
 - LOBSTR ignores the passphrase and cannot report its network; see EVIDENCE.md.
 - The kit remembers the connected **public** address in this browser's localStorage (no keys).
+
+## Switching account or network in the wallet
+- **Varial:** watched every 2 s with freighter-api's `WatchWalletChanges` (6.0.0, pinned to the kit's
+  version). The address, balance and claim checks update by themselves, with no reload.
+- **xBull (extension) and LOBSTR:** asked again when the tab gets focus, without any popup.
+  The **xBull web wallet** can't be asked without opening its popup, so it is not checked on focus.
+- **Before every signature** (create, trustline, claim) the page asks the wallet again; if the account
+  or network changed it updates instead of signing. After signing it also verifies the signature is
+  from the account shown, so a switched wallet can never send a transaction for the wrong account.
+- **Switch wallet** button: disconnect + wallet picker in one tap.

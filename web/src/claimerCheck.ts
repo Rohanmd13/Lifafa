@@ -3,6 +3,7 @@
 // Pure (no DOM, no network) so the order and messages are easy to test.
 import { contractErrorName, errorText, isUserRejection } from "./lifafa";
 import type { UsdcStatus } from "./usdc";
+import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "./walletSync";
 
 export type ClaimerStatus =
   | { kind: "wrongNetwork" }
@@ -75,6 +76,7 @@ export function claimerMessage(status: ClaimerStatus, amountText: string): strin
  * as in statusFromDryRun: the claim button only appears after checks 1–4 passed.
  */
 export function claimFailureMessage(err: unknown): string {
+  if (err instanceof WalletAccountChangedError) return WALLET_CHANGED_MESSAGE;
   if (isUserRejection(err)) return "You cancelled in your wallet. Nothing was sent.";
   switch (contractErrorName(err)) {
     case "AlreadyClaimed":

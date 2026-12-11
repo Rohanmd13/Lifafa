@@ -23,7 +23,8 @@ import {
   type Lifafa,
 } from "../lifafa";
 import { addUsdcTrustline, fundWithFriendbot } from "../onboarding";
-import { signWithWallet, type ConnectedWallet } from "../wallet";
+import type { ConnectedWallet } from "../wallet";
+import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "../walletSync";
 import { mountWalletCard, type WalletCard, type WalletState } from "../walletCard";
 
 const REFRESH_MS = 20_000; // re-read shares left while the lifafa is open
@@ -37,6 +38,7 @@ export function renderClaim(root: HTMLElement, lifafaId: bigint): void {
     <section class="card" id="claim-section" hidden>
       <h2>Claim your share</h2>
       <div id="wallet-body"></div>
+      <p class="warning small" id="claimer-notice" hidden></p>
       <p class="done small" id="claimer-done" hidden></p>
       <p class="claimer-status" id="claimer-status" hidden></p>
       <div id="claimer-action"></div>
@@ -134,6 +136,7 @@ function startClaimer(section: HTMLElement, lifafaId: bigint, sender: string, am
     line: section.querySelector<HTMLElement>("#claimer-status")!,
     action: section.querySelector<HTMLElement>("#claimer-action")!,
     done: section.querySelector<HTMLElement>("#claimer-done")!,
+    notice: section.querySelector<HTMLElement>("#claimer-notice")!,
   };
   walletCard = mountWalletCard(section.querySelector<HTMLElement>("#wallet-body")!, {
     showUsdcHelp: false, // the claimer status below explains each case
@@ -141,7 +144,7 @@ function startClaimer(section: HTMLElement, lifafaId: bigint, sender: string, am
   });
 }
 
-type ClaimerUi = { line: HTMLElement; action: HTMLElement; done: HTMLElement };
+type ClaimerUi = { line: HTMLElement; action: HTMLElement; done: HTMLElement; notice: HTMLElement };
 let doneFor: string | undefined; // the address the ✓ line belongs to
 
 async function runChecks(
@@ -189,6 +192,26 @@ async function runChecks(
   if (status.kind === "ready") showClaimButton(ui, wallet, lifafaId, status.amount);
 }
 
+/**
+ * Right before a signature: is the wallet still on the account shown? If not, the wallet card
+ * switches to the new account (which re-runs the checks and redraws the buttons) and we explain
+ * why nothing was signed. Returns true when it is safe to ask for the signature.
+ */
+async function readyToSign(ui: ClaimerUi): Promise<boolean> {
+  ui.notice.hidden = true;
+  if (walletCard && (await walletCard.confirmAccount())) return true;
+  ui.notice.textContent = WALLET_CHANGED_MESSAGE;
+  ui.notice.hidden = false;
+  return false;
+}
+
+/** After a WalletAccountChangedError: show the account the wallet is really on now. */
+async function followWallet(ui: ClaimerUi): Promise<void> {
+  ui.notice.textContent = WALLET_CHANGED_MESSAGE;
+  ui.notice.hidden = false;
+  await walletCard?.confirmAccount();
+}
+
 // ---------- claim ----------
 
 function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigint, amount: bigint): void {
@@ -202,10 +225,16 @@ function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigin
   button.textContent = label;
   button.addEventListener("click", async () => {
     button.disabled = true;
-    button.textContent = "Waiting for your wallet…";
+    button.textContent = "Checking your wallet…";
     err.hidden = true;
+    if (!(await readyToSign(ui)) || !walletCard) {
+      button.disabled = false;
+      button.textContent = label;
+      return;
+    }
+    button.textContent = "Waiting for your wallet…";
     try {
-      const result = await claimLifafa(lifafaId, wallet.address, signWithWallet, () => {
+      const result = await claimLifafa(lifafaId, wallet.address, walletCard.signer(), () => {
         button.textContent = "Sending to testnet…";
       });
       claimedBy = wallet.address;
@@ -221,6 +250,7 @@ function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigin
       button.textContent = label;
       err.textContent = claimFailureMessage(e);
       err.hidden = false;
+      if (e instanceof WalletAccountChangedError) await followWallet(ui);
       void reloadLifafa(); // if it closed or ran out, the card shows that now
     }
   });
@@ -268,10 +298,16 @@ function showTrustlineButton(ui: ClaimerUi, wallet: ConnectedWallet): void {
   const err = ui.action.querySelector<HTMLElement>('[data-f="err"]')!;
   button.addEventListener("click", async () => {
     button.disabled = true;
-    button.textContent = "Waiting for your wallet…";
+    button.textContent = "Checking your wallet…";
     err.hidden = true;
+    if (!(await readyToSign(ui)) || !walletCard) {
+      button.disabled = false;
+      button.textContent = label;
+      return;
+    }
+    button.textContent = "Waiting for your wallet…";
     try {
-      const hash = await addUsdcTrustline(wallet.address, signWithWallet, () => {
+      const hash = await addUsdcTrustline(wallet.address, walletCard.signer(), () => {
         button.textContent = "Adding USDC…";
       });
       markDone(ui, wallet, "✓ USDC added to your wallet.", hash);
@@ -280,10 +316,14 @@ function showTrustlineButton(ui: ClaimerUi, wallet: ConnectedWallet): void {
       console.error(e);
       button.disabled = false;
       button.textContent = label;
-      err.textContent = isUserRejection(e)
-        ? "You cancelled in your wallet. Nothing was sent."
-        : `Could not add USDC. Nothing was changed. (${errorText(e).slice(0, 160)})`;
+      err.textContent =
+        e instanceof WalletAccountChangedError
+          ? WALLET_CHANGED_MESSAGE
+          : isUserRejection(e)
+            ? "You cancelled in your wallet. Nothing was sent."
+            : `Could not add USDC. Nothing was changed. (${errorText(e).slice(0, 160)})`;
       err.hidden = false;
+      if (e instanceof WalletAccountChangedError) await followWallet(ui);
     }
   });
 }

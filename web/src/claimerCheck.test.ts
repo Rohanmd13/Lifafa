@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { WalletAccountChangedError } from "./walletSync";
 import { checkBeforeDryRun, claimerMessage, claimFailureMessage, statusFromDryRun } from "./claimerCheck";
 
 const SENDER = "GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE";
@@ -59,6 +60,7 @@ describe("claimFailureMessage", () => {
     expect(claimFailureMessage(err(8))).toMatch(/already claimed/);
     expect(claimFailureMessage(err(6))).toMatch(/closed just before/);
     expect(claimFailureMessage(err(9))).toMatch(/You sent this lifafa/);
+    expect(claimFailureMessage(new WalletAccountChangedError())).toMatch(/different account or network, so nothing was signed/);
     expect(claimFailureMessage(new Error("timeout"))).toBe("Could not claim. Nothing was sent. Please try again. (timeout)");
   });
 });

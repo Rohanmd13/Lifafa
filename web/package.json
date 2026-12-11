@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "^2.8.0",
+    "@stellar/freighter-api": "6.0.0",
     "lifafa": "file:packages/lifafa"
   }
 }
