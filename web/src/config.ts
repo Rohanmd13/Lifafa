@@ -7,6 +7,8 @@ export const config = {
   networkPassphrase: networks.testnet.networkPassphrase, // "Test SDF Network ; September 2015"
   rpcUrl: "https://soroban-testnet.stellar.org",
   explorerUrl: "https://stellar.expert/explorer/testnet",
+  // Stellar's free TESTNET faucet (gives play-money XLM). Does not exist on mainnet.
+  friendbotUrl: "https://friendbot.stellar.org",
   lifafaContractId: networks.testnet.contractId, // CC36252...YCFV (embedded by the bindings)
   usdc: {
     // Circle testnet USDC (Stellar Asset Contract), fixed in the Lifafa constructor.

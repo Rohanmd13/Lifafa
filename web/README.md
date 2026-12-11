@@ -34,7 +34,10 @@ Colours live in CSS variables at the top of `src/style.css`; change them there t
 cd C:\dev\lifafa\web
 npm run bindings:build   # first time only: build the contract bindings (web\packages\lifafa)
 npm install               # first time only
-npm test                  # unit tests + a read-only testnet check (needs internet)
+npm test                  # unit tests + read-only testnet checks (needs internet)
+
+# Optional: a live test that WRITES to testnet (throwaway account: Friendbot -> USDC trustline)
+$env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/onboarding.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE
 npm run dev      # open http://localhost:5173
 npm run build    # production files in web\dist
 ```
@@ -52,7 +55,7 @@ Part 1: create page (classic wallets only)
 Part 2: claim page at `/l/<id>` (classic wallets only)
 1. [x] Show the lifafa without a wallet: amount each, shares left, countdown (network clock), end states
 2. [x] Shared wallet card; checks: account on testnet, USDC trustline, sender can't claim, dry-run "already claimed"
-3. [ ] USDC trustline prompt ("Add USDC to my wallet") + "Get test XLM" Friendbot button (testnet only)
+3. [x] USDC trustline prompt ("Add USDC to my wallet") + "Get test XLM" Friendbot button (testnet only)
 4. [ ] Claim: sign, send via Stellar RPC, show amount + tx link
 5. [ ] Real run: empty second Varial account (Friendbot -> trustline -> claim) + sender-can't-claim check, in EVIDENCE.md
 

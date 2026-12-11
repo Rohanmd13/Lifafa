@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractErrorName, errorText } from "./lifafa";
+import { contractErrorName, errorText, isUserRejection } from "./lifafa";
 
 describe("contractErrorName", () => {
   it("names contract errors", () => {
@@ -17,5 +17,13 @@ describe("errorText", () => {
     expect(errorText(new Error("boom"))).toBe("boom");
     expect(errorText("plain")).toBe("plain");
     expect(errorText({ code: -4, message: "The user rejected this request." })).toBe("The user rejected this request.");
+  });
+});
+
+describe("isUserRejection", () => {
+  it("spots a 'no' from the wallet", () => {
+    expect(isUserRejection({ code: -4, message: "The user rejected this request." })).toBe(true);
+    expect(isUserRejection(new Error("User declined access"))).toBe(true);
+    expect(isUserRejection(new Error("tx_bad_seq"))).toBe(false);
   });
 });

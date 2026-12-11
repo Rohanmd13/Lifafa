@@ -100,3 +100,8 @@ export function errorText(err: unknown): string {
   if (err && typeof err === "object" && "message" in err) return String((err as { message: unknown }).message);
   return String(err);
 }
+
+/** True when the person said no in their wallet (wording differs between wallets). */
+export function isUserRejection(err: unknown): boolean {
+  return /reject|denied|declin|cancel/i.test(errorText(err));
+}
