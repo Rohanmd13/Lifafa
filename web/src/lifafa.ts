@@ -82,6 +82,33 @@ export async function createLifafa(
   return { lifafaId, txHash };
 }
 
+export type ClaimResult = { amount: bigint; txHash: string };
+
+/**
+ * Real `claim`: simulate, ask the claimer's wallet to sign, send via Stellar RPC, wait for the result.
+ * Returns the amount the contract paid and the tx hash. `onSigned` lets the page say "Sending…".
+ */
+export async function claimLifafa(
+  lifafaId: bigint,
+  claimer: string,
+  signTransaction: SignTransaction,
+  onSigned?: () => void,
+): Promise<ClaimResult> {
+  const signAndReport: SignTransaction = async (xdr, opts) => {
+    const signed = await signTransaction(xdr, opts);
+    onSigned?.();
+    return signed;
+  };
+
+  const tx = await client(claimer, signAndReport).claim({ lifafa_id: lifafaId, claimer });
+  throwIfSimulationFailed(tx); // e.g. someone took the last share a moment ago
+
+  const sent = await tx.signAndSend();
+  const txHash = sent.sendTransactionResponse?.hash ?? "";
+  const amount = sent.result; // throws if the transaction failed on chain
+  return { amount, txHash };
+}
+
 /**
  * Turn "Error(Contract, #5)" into "NotFound" for READ calls on the Lifafa contract.
  * Do not use for create: the USDC token contract has its own error numbers that overlap ours.

@@ -1,13 +1,27 @@
 // Claim page, opened from a link like /l/<id>.
 // Shows the lifafa (no wallet needed). While it is open: connect a wallet and check if it can claim.
 // New wallets get help: "Get test XLM" (testnet Friendbot) and "Add USDC to my wallet" (trustline).
-// The claim button comes in the next step.
+// When every check passes: a "Claim" button signs in the wallet and sends through Stellar RPC.
 import { chainNow, syncChainTime } from "../chainTime";
-import { checkBeforeDryRun, claimerMessage, statusFromDryRun, type ClaimerStatus } from "../claimerCheck";
+import {
+  checkBeforeDryRun,
+  claimerMessage,
+  claimFailureMessage,
+  statusFromDryRun,
+  type ClaimerStatus,
+} from "../claimerCheck";
 import { claimView, formatTimeLeft, type ClaimView } from "../claimView";
 import { config } from "../config";
 import { formatTime, formatUsdc, shortAddress } from "../format";
-import { contractErrorName, errorText, getLifafa, isUserRejection, simulateClaim, type Lifafa } from "../lifafa";
+import {
+  claimLifafa,
+  contractErrorName,
+  errorText,
+  getLifafa,
+  isUserRejection,
+  simulateClaim,
+  type Lifafa,
+} from "../lifafa";
 import { addUsdcTrustline, fundWithFriendbot } from "../onboarding";
 import { signWithWallet, type ConnectedWallet } from "../wallet";
 import { mountWalletCard, type WalletCard, type WalletState } from "../walletCard";
@@ -51,23 +65,31 @@ async function load(root: HTMLElement, lifafaId: bigint): Promise<void> {
   }
 
   const onDraw = (open: boolean) => {
-    claimSection.hidden = !open;
+    // After a claim the section stays visible (with the 🎉 line), even if that was the last share.
+    claimSection.hidden = !open && !claimedBy;
     if (open) startClaimer(claimSection, lifafaId, lifafa.sender, lifafa.amount_per_share);
   };
   onDraw(draw(card, lifafaId, lifafa));
+
+  // Re-read from testnet and redraw now (used every 20 s, and right after a claim).
+  reloadLifafa = async () => {
+    try {
+      lifafa = await getLifafa(lifafaId);
+      onDraw(draw(card, lifafaId, lifafa));
+    } catch (err) {
+      console.error(err); // keep showing the last good data
+    }
+  };
 
   // Keep the countdown and the shares-left number fresh while it is open.
   window.clearInterval(ticker);
   window.clearInterval(refresher);
   ticker = window.setInterval(() => onDraw(draw(card, lifafaId, lifafa)), 1000);
-  refresher = window.setInterval(async () => {
-    try {
-      lifafa = await getLifafa(lifafaId);
-    } catch (err) {
-      console.error(err); // keep showing the last good data
-    }
-  }, REFRESH_MS);
+  refresher = window.setInterval(() => void reloadLifafa(), REFRESH_MS);
 }
+
+let reloadLifafa: () => Promise<void> = async () => undefined;
+let claimedBy: string | undefined; // the address that claimed on this page
 
 /** Draw the lifafa card. Returns true while it is open for claims. */
 function draw(card: HTMLElement, lifafaId: bigint, l: Lifafa): boolean {
@@ -138,6 +160,10 @@ async function runChecks(
     line.hidden = true;
     return;
   }
+  if (wallet.address === claimedBy) {
+    line.hidden = true; // the 🎉 line above already says what happened
+    return;
+  }
   if (!state.usdc) {
     show(line, "Checking this wallet…", "muted");
     return;
@@ -160,6 +186,44 @@ async function runChecks(
   show(line, claimerMessage(status, formatUsdc(amount)), status.kind === "ready" ? "ready" : "blocked");
   if (status.kind === "noAccount") showFriendbotButton(ui, wallet);
   if (status.kind === "noTrustline") showTrustlineButton(ui, wallet);
+  if (status.kind === "ready") showClaimButton(ui, wallet, lifafaId, status.amount);
+}
+
+// ---------- claim ----------
+
+function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigint, amount: bigint): void {
+  const label = `Claim ${formatUsdc(amount)} USDC`;
+  ui.action.innerHTML = `
+    <button type="button" class="btn btn-wide btn-claim" data-f="go"></button>
+    <p class="error small" data-f="err" hidden></p>
+  `;
+  const button = ui.action.querySelector<HTMLButtonElement>('[data-f="go"]')!;
+  const err = ui.action.querySelector<HTMLElement>('[data-f="err"]')!;
+  button.textContent = label;
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = "Waiting for your wallet…";
+    err.hidden = true;
+    try {
+      const result = await claimLifafa(lifafaId, wallet.address, signWithWallet, () => {
+        button.textContent = "Sending to testnet…";
+      });
+      claimedBy = wallet.address;
+      ui.action.innerHTML = "";
+      ui.line.hidden = true;
+      markDone(ui, wallet, `🎉 You got ${formatUsdc(result.amount)} USDC!`, result.txHash);
+      ui.done.classList.add("done-big");
+      await reloadLifafa(); // updated "X of N left"
+      await walletCard?.refresh(); // updated USDC balance
+    } catch (e) {
+      console.error(e);
+      button.disabled = false;
+      button.textContent = label;
+      err.textContent = claimFailureMessage(e);
+      err.hidden = false;
+      void reloadLifafa(); // if it closed or ran out, the card shows that now
+    }
+  });
 }
 
 // ---------- help for new wallets ----------

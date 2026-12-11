@@ -122,3 +122,5 @@ input:focus, select:focus { outline: 2px solid var(--color-primary); outline-off
 .claimer-ready { background: var(--color-ready-bg); color: var(--color-ready-text); }
 .claimer-blocked { background: var(--color-warning-bg); color: var(--color-warning-text); }
 .done { margin: 12px 0 0; color: var(--color-ready-text); font-weight: 600; }
+.done-big { font-size: 1.25rem; text-align: center; }
+.btn-claim { font-size: 1.15rem; padding: 14px 20px; }

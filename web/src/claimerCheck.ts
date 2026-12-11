@@ -1,7 +1,7 @@
 // Can this connected wallet claim? Checked in this order:
 //   1. account exists on testnet   2. USDC trustline   3. not the sender   4. dry run: not already claimed
 // Pure (no DOM, no network) so the order and messages are easy to test.
-import { contractErrorName, errorText } from "./lifafa";
+import { contractErrorName, errorText, isUserRejection } from "./lifafa";
 import type { UsdcStatus } from "./usdc";
 
 export type ClaimerStatus =
@@ -68,4 +68,23 @@ export function claimerMessage(status: ClaimerStatus, amountText: string): strin
     case "unknown":
       return `Could not check this wallet right now. Please reload and try again. (${status.reason})`;
   }
+}
+
+/**
+ * Why a claim failed, in one sentence. Contract error names are trusted here for the same reason
+ * as in statusFromDryRun: the claim button only appears after checks 1–4 passed.
+ */
+export function claimFailureMessage(err: unknown): string {
+  if (isUserRejection(err)) return "You cancelled in your wallet. Nothing was sent.";
+  switch (contractErrorName(err)) {
+    case "AlreadyClaimed":
+      return "You already claimed your share of this lifafa. Nothing was sent.";
+    case "AllClaimed":
+      return "Someone took the last share just before you. Nothing was sent.";
+    case "Expired":
+      return "This lifafa closed just before your claim. Nothing was sent.";
+    case "SenderCannotClaim":
+      return "You sent this lifafa, so you can't claim from it. Nothing was sent.";
+  }
+  return `Could not claim. Nothing was sent. Please try again. (${errorText(err).slice(0, 160)})`;
 }

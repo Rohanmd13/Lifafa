@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkBeforeDryRun, claimerMessage, statusFromDryRun } from "./claimerCheck";
+import { checkBeforeDryRun, claimerMessage, claimFailureMessage, statusFromDryRun } from "./claimerCheck";
 
 const SENDER = "GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE";
 const CLAIMER = "GASKQZJVX5LT46A74MDWWI4N5PL2B6HOHJI4DDNQ4GKF6WQHLN2ELWJE";
@@ -46,5 +46,19 @@ describe("claimerMessage", () => {
     expect(claimerMessage({ kind: "isSender" }, "1")).toMatch(/You sent this lifafa/);
     expect(claimerMessage({ kind: "noTrustline" }, "1")).toMatch(/trustline/);
     expect(claimerMessage({ kind: "noAccount" }, "1")).toMatch(/test XLM/);
+  });
+});
+
+describe("claimFailureMessage", () => {
+  const err = (n: number) => new Error(`HostError: Error(Contract, #${n})`);
+  it("explains each refusal and always says nothing was sent", () => {
+    expect(claimFailureMessage({ code: -4, message: "The user rejected this request." })).toBe(
+      "You cancelled in your wallet. Nothing was sent.",
+    );
+    expect(claimFailureMessage(err(7))).toBe("Someone took the last share just before you. Nothing was sent.");
+    expect(claimFailureMessage(err(8))).toMatch(/already claimed/);
+    expect(claimFailureMessage(err(6))).toMatch(/closed just before/);
+    expect(claimFailureMessage(err(9))).toMatch(/You sent this lifafa/);
+    expect(claimFailureMessage(new Error("timeout"))).toBe("Could not claim. Nothing was sent. Please try again. (timeout)");
   });
 });
