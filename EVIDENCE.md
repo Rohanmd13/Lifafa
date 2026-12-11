@@ -86,6 +86,32 @@ Checked on 2026-12-12 against the live site:
   code selects testnet everywhere.
 
 
+### Phone run on the live site (lifafa id `2`, second share): WhatsApp → xBull web wallet → claim
+
+Opened **https://lifafa-orcin.vercel.app/l/2** from a WhatsApp message on a phone, connected with the
+**xBull web wallet**, and claimed through the live app with a brand-new account. Verified on chain
+(Stellar RPC `getTransaction`, testnet Horizon); the claim call was decoded as `claim` on the Lifafa
+contract `CC36…YCFV` with lifafa id `2` and the claimer below.
+
+| Role | Address | Link |
+|---|---|---|
+| Claimer (new account, xBull web wallet on phone) | `GDRQMUPHPHJRCKONI6EUNWV5GBEJ6MIEJFQISCWSAQBSGE5GAIGGVZMH` | [stellar.expert](https://stellar.expert/explorer/testnet/account/GDRQMUPHPHJRCKONI6EUNWV5GBEJ6MIEJFQISCWSAQBSGE5GAIGGVZMH) |
+
+| # | Step (in the live app, on the phone) | Result | Tx hash | Link |
+|---|---|---|---|---|
+| 1 | **Get test XLM** (Friendbot) | `create_account`, 10000 test XLM. 2026-12-11T19:54:06Z | `99d784f20c347edc350f67b3936941f8ce4b0cde5f1f945dd885aeb1810b9ed7` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/99d784f20c347edc350f67b3936941f8ce4b0cde5f1f945dd885aeb1810b9ed7) |
+| 2 | **Add USDC to my wallet** (signed in xBull) | `change_trust` USDC:GBBD…FLA5. 2026-12-11T19:54:26Z | `1965e9e34621cae5b12774fb49fbbc41552de97bca78080e51ef3fdec8171c5a` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/1965e9e34621cae5b12774fb49fbbc41552de97bca78080e51ef3fdec8171c5a) |
+| 3 | **Claim 1 USDC** (signed in xBull) | 1 USDC paid, SUCCESS, ledger `6199047`, 2026-12-11T19:54:46Z | `d7c27ab299f85f29f1346a2bd18fcb7e20f1175f879f905cff87e8cb8a3bbcc0` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/d7c27ab299f85f29f1346a2bd18fcb7e20f1175f879f905cff87e8cb8a3bbcc0) |
+
+(Horizon also lists the claim as operation
+[`26624704131407873`](https://horizon-testnet.stellar.org/operations/26624704131407873), its id for the
+same transaction `d7c27ab2…bcc0`.)
+
+After the run: claimer's USDC balance `10000000` (1 USDC); lifafa `2` is now fully claimed:
+`{"amount_per_share":"10000000","claimed_count":2,"expires_at":1797101306,"refunded":false,"sender":"GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE","share_count":2}`
+
+Screenshots of this phone run are kept by Rohan in his `screenshots` folder (not in this repo).
+
 ### First create from the web app (lifafa id `1`)
 
 Created on the create page (`web/`, http://localhost:5173/) with **Varial (formerly Freighter)** on testnet,
