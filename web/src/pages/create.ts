@@ -3,7 +3,7 @@ import { config } from "../config";
 import { checkCreateInput, DEFAULT_EXPIRY_SECONDS, EXPIRY_OPTIONS, MAX_SHARES } from "../createInput";
 import { formatUsdc } from "../format";
 import { createLifafa, errorText } from "../lifafa";
-import { claimPath } from "../router";
+import { shareLink } from "../router";
 import { mountWalletCard, usdcBalance, type WalletCard, type WalletState } from "../walletCard";
 import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "../walletSync";
 
@@ -160,7 +160,7 @@ function friendlyCreateError(err: unknown): string {
 }
 
 function showResult(card: HTMLElement, lifafaId: bigint, txHash: string, total: bigint): void {
-  const link = `${window.location.origin}${claimPath(lifafaId)}`;
+  const link = shareLink(lifafaId);
   card.innerHTML = `
     <h2>Lifafa #<span data-f="id"></span> is ready</h2>
     <p><span data-f="total"></span> USDC is locked. Share this link with your group:</p>

@@ -31,3 +31,12 @@ export function parseRoute(pathname: string): Route {
 export function claimPath(lifafaId: bigint | number): string {
   return `/l/${lifafaId}`;
 }
+
+/**
+ * The full link to share: the address of the site this page is running on + /l/<id>.
+ * On Vercel that is the live site (e.g. https://lifafa.vercel.app/l/7); on your computer, the dev server.
+ * Never hard-code a domain here.
+ */
+export function shareLink(lifafaId: bigint | number, origin: string = window.location.origin): string {
+  return `${origin.replace(/\/$/, "")}${claimPath(lifafaId)}`;
+}

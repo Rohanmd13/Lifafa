@@ -12,6 +12,29 @@ Stack: Vite + plain TypeScript. One `index.html` with simple path routing:
 
 When hosted, the static host needs one rule: send every path to `index.html`.
 
+## Deploy (Vercel, testnet only)
+
+The app is a static site: Vercel only serves the built files. No backend, no database, no secrets,
+no environment variables.
+
+`vercel.json` (in this `web/` folder, which is the Vercel **Root Directory**) tells Vercel to:
+1. `npm ci`: install exactly what `package-lock.json` lists.
+2. `npm run bindings:build`: build `packages/lifafa` (its `dist/` is git-ignored, so it must be built).
+3. `npm run check:testnet`: offline guard; **the deploy fails** if the app points anywhere but testnet
+   or hard-codes a local address.
+4. `npm run build`: type-check and build into `dist/`.
+5. Rewrite `/l/<id>` to `index.html`, so lifafa links open the app.
+
+Share links are built from the address the site runs on (`shareLink()` in `src/router.ts`), so on
+Vercel they use the live address automatically. Every push to `main` redeploys.
+
+Try the same build as Vercel on your computer (PowerShell):
+
+```powershell
+cd C:\dev\lifafa\web
+npm ci; npm run bindings:build; npm run check:testnet; npm run build; npm run preview
+```
+
 ## Contract bindings
 
 `packages/lifafa` is generated from the live testnet contract. Do not edit it by hand.

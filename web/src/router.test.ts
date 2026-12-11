@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimPath, parseRoute } from "./router";
+import { claimPath, parseRoute, shareLink } from "./router";
 
 describe("parseRoute", () => {
   it("shows the create page at /", () => {
@@ -30,5 +30,13 @@ describe("claimPath", () => {
   it("builds the share path", () => {
     expect(claimPath(7)).toBe("/l/7");
     expect(claimPath(7n)).toBe("/l/7");
+  });
+});
+
+describe("shareLink", () => {
+  it("uses the address of the site the page runs on", () => {
+    expect(shareLink(7, "https://lifafa.vercel.app")).toBe("https://lifafa.vercel.app/l/7");
+    expect(shareLink(7n, "https://lifafa.vercel.app/")).toBe("https://lifafa.vercel.app/l/7");
+    expect(shareLink(0, "http://localhost:5173")).toBe("http://localhost:5173/l/0");
   });
 });
