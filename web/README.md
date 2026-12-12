@@ -25,6 +25,10 @@ no environment variables.
 4. `npm run build`: type-check and build into `dist/`.
 5. Rewrite `/l/<id>` to `index.html`, so lifafa links open the app.
 
+**Fixed address: https://lifafa-orcin.vercel.app (production).** Passkey ("Claim with fingerprint")
+wallets only work on the exact address where they were made, so test passkeys on this address only,
+never on preview links, and do not rename the project or change this domain.
+
 Share links are built from the address the site runs on (`shareLink()` in `src/router.ts`), so on
 Vercel they use the live address automatically. Every push to `main` redeploys.
 
@@ -65,6 +69,8 @@ $env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/onboarding.testnet.test.ts; Rem
 $env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/tempFeePayer.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE
 # Optional: live test of a passkey wallet (software passkey; deploys a real wallet contract, paid by the fee payer)
 $env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/passkeyWallet.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE
+# Optional: same in real Chrome with a virtual authenticator (needs Google Chrome installed)
+$env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/passkeyBrowser.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE
 npm run dev      # open http://localhost:5173
 npm run build    # production files in web\dist
 ```

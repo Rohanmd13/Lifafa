@@ -16,6 +16,7 @@
     "check:testnet": "vitest run src/config.test.ts src/deploy.test.ts"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
