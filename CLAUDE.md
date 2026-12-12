@@ -8,6 +8,14 @@ Builder: Rohan M D (GitHub: Rohanmd13). Use "Rohan M D" as the author name every
 Rohan is a beginner at Rust and Soroban: explain each step simply, and give exact
 PowerShell commands (Windows) when he must run something himself.
 
+## Source of truth: `SOW-scope.md`
+The approved SOW scope is in `SOW-scope.md` at the repo root. Read it before planning any feature.
+This file is only a summary: if anything here differs from `SOW-scope.md`, `SOW-scope.md` wins.
+Points the summary below used to miss: "Take back" (sender's refund from the app) is Deliverable 1;
+fee sponsorship goes through the OpenZeppelin Relayer (Stellar Channels testnet instance) with NO
+server of ours, and the SOW fallback is "classic-wallet users pay their own fee"; claim links must open
+from WhatsApp AND Telegram; Deliverable 2/3 evidence includes screenshots and a screen recording.
+
 ## Hard rules (from the approved Instawards SOW — do not change without asking)
 - TESTNET ONLY. Never deploy to mainnet, never use real funds or mainnet keys.
 - Contract has NO admin key, NO upgrade function, NO fee logic.

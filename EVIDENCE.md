@@ -176,8 +176,10 @@ claimed its share of this lifafa. Nothing was sent." and the button was disabled
 sent. Re-checked on chain: a dry run of `claim(4, CAIKV…UNHR4)` returns `Error(Contract, #8)` = `AlreadyClaimed`.
 Android phone: the claim worked and stellar.expert shows the transaction (screenshots kept by Rohan).
 
-Also on lifafa `4`: one more passkey-wallet claim, not listed in Rohan's report. Its timing (wallet
-created, then claimed 15 s later) matches the opt-in automated browser test; origin to be confirmed by Rohan:
+Also on lifafa `4`: **Rohan's run of the opt-in automated browser test**
+(`web/src/passkeyBrowser.testnet.test.ts`, real Chrome + virtual authenticator, `LIFAFA_ID=4`), at about
+03:32 IST (22:02 UTC); confirmed by Rohan. It made a new passkey wallet, claimed 15 s later, and its repeat
+claim was refused as "already claimed":
 wallet [`CCHZFECPZZZKRHWD66LGT7ZSADVI6OI2D65EG5KGO3FOCTXH3ZX6DRKQ`](https://stellar.expert/explorer/testnet/contract/CCHZFECPZZZKRHWD66LGT7ZSADVI6OI2D65EG5KGO3FOCTXH3ZX6DRKQ)
 (deploy [`8bfcf79b…563719`](https://stellar.expert/explorer/testnet/tx/8bfcf79bc379570cc2bfe0f88ce46eb0d4372f6117b34e3c175393820f563719)),
 claim [`b43f645331489f6192b13722d28822347df996222f8fca10cec0b67c8aaa7430`](https://stellar.expert/explorer/testnet/tx/b43f645331489f6192b13722d28822347df996222f8fca10cec0b67c8aaa7430)
