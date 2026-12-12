@@ -23,7 +23,8 @@
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "^2.8.0",
     "@stellar/freighter-api": "6.0.0",
-    "lifafa": "file:packages/lifafa"
+    "lifafa": "file:packages/lifafa",
+    "smart-account-kit": "0.11.1"
   },
   "engines": {
     "node": ">=22.12"
