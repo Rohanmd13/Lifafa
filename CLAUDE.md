@@ -62,3 +62,39 @@ fee-sponsored claim) in `EVIDENCE.md` at the repo root, with a Stellar explorer 
 - Small steps. After each step, run `cargo test` (contract) or the app's tests, and show the result.
 - Commit after each working step with a clear message.
 - Never commit secret keys, `.env` files or seed phrases.
+
+## Current status (end of 2026-12-13 session)
+Passkey work for Deliverable 2, testnet only, live at https://lifafa-orcin.vercel.app (fixed production
+address; passkeys only work there, never on preview links):
+- Step 1 done `01fab52`: Smart Account Kit 0.11.1 + testnet config (indexer OFF).
+- Step 2 done `1d53010`: TEMPORARY in-browser Friendbot fee payer (`web/src/tempFeePayer.ts`).
+- Step 3 done `3fdea57` (+ `d01d759` virtual-authenticator browser test): create / reconnect passkey wallet.
+- Step 4 done `f031cdb`: "Claim my share" with the passkey wallet. Android phone claim verified (EVIDENCE.md).
+- Step 5 done `053223a`: find the wallet again from the passkey after browser data is cleared
+  (`web/src/walletRecovery.ts`, public chain data only, no indexer, no server).
+
+Step 7 pre-check (OpenZeppelin Stellar Channels, testnet `https://channels.openzeppelin.com/testnet/`):
+browser calls are allowed (CORS OK on preflight and on authorised replies, for our site and localhost);
+testnet keys come from `/testnet/gen`. Request: `POST /` with `Authorization: Bearer <key>`, body
+`{"params":{"xdr":...}}` (fee bump of a user-signed tx: classic wallets) or `{"params":{"func":...,"auth":[...]}}`
+(service builds the tx: passkey deploys and claims). NOT yet proven: that it accepts a passkey wallet
+deploy and our Lifafa `claim`. Do one real submission of each first and report before building.
+- Use ONE project testnet API key (fetched once, kept as a public testnet-only value), NOT a new key per
+  visitor, to respect Channels' fair-use policy. Never a mainnet key.
+- No server of ours. SOW fallback = classic-wallet users pay their own fee; the Friendbot fee payer is
+  only an EXTRA testnet fallback for passkey wallets.
+
+Open item: confirm with Rohan that the lifafa 4 claim by wallet `CCHZF…DRKQ` (22:02 UTC = 03:32 IST) was
+his automated browser test. He wrote `CAIKV…UNHR4`, but `CAIKV` claimed at 03:42 IST (his DevTools run);
+EVIDENCE.md currently records `CCHZF…DRKQ` as his browser test.
+
+Lifafa 4 (test lifafa, sender `lifafa-dev`): 4 of 5 shares claimed, expires 1797198927 (~2026-12-13 21:55 UTC).
+
+Remaining order:
+6. iPhone Safari check + opening the claim link from Telegram's in-app browser (Android and iPhone).
+7. Fee sponsorship via OZ Channels testnet (pre-check above; real submissions first).
+8. "Take back" button for the sender (Deliverable 1, SOW).
+9. Festival covers on the create page and claim page.
+10. Check or build the USDC trustline prompt for classic wallets.
+Then: evidence checklist mapping every evidence item in `SOW-scope.md` (repo root) to what we have
+and what is missing.
