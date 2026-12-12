@@ -155,6 +155,37 @@ Lifafa `4` was created for these tests with the local testnet identity `lifafa-d
 After the run: `get_lifafa(4)` =
 `{"amount_per_share":"10000000","claimed_count":1,"expires_at":1797198927,"refunded":false,"sender":"GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2","share_count":5}`
 
+### Passkey claims by Rohan on the live site (lifafa id `4`): laptop (virtual authenticator) + Android phone
+
+Both on **https://lifafa-orcin.vercel.app/l/4**: tap 1 **Claim with fingerprint** (wallet), tap 2
+**Claim my share** (passkey signs, temporary fee payer pays). Reported by Rohan and verified on chain
+(Stellar RPC `getTransaction`/`getEvents`, `stellar contract invoke --send=no`): each transaction's only
+operation is Lifafa `claim(4, <wallet>)`, its only authorization entry is that wallet's, it returned
+`10000000`, and each wallet's USDC balance is `10000000` (1 USDC). Neither wallet ever had a trustline step.
+
+| Run | Wallet (C-address) | Wallet deploy tx | Claim tx (all SUCCESS, 1 USDC) |
+|---|---|---|---|
+| Laptop, Chrome DevTools **virtual authenticator** | [`CAIKVF6TBSLCD6SJPHC4VNWYTFUDRYV6C2KYPZLIG4MRPGV2HGOUNHR4`](https://stellar.expert/explorer/testnet/contract/CAIKVF6TBSLCD6SJPHC4VNWYTFUDRYV6C2KYPZLIG4MRPGV2HGOUNHR4) | [`7a22d6af…6e9329`](https://stellar.expert/explorer/testnet/tx/7a22d6af09c61b1e98b5d8e826ca290d27107331197df0cc89f88c0b736e9329) (ledger `6217979`, 2026-12-12T22:12:27Z) | [`1bb2e8abf2476d2eaaec970bcd7e7acb3793470492b72003c1dd6c134e331d9d`](https://stellar.expert/explorer/testnet/tx/1bb2e8abf2476d2eaaec970bcd7e7acb3793470492b72003c1dd6c134e331d9d) (ledger `6217982`, 2026-12-12T22:12:42Z) |
+| **Android phone, Chrome, real fingerprint** (wallet made in step 3, see above) | [`CDO5D3KS4RMVXV6SPPPMWG75DJEHC23STJFRROGJYDLGOYCZWF3NQR77`](https://stellar.expert/explorer/testnet/contract/CDO5D3KS4RMVXV6SPPPMWG75DJEHC23STJFRROGJYDLGOYCZWF3NQR77) | [`1fb424e3…4f3d5b`](https://stellar.expert/explorer/testnet/tx/1fb424e36e133a3e25282d09e65242df61872ca08e5b12633cf880706f4f3d5b) | [`2a79db923bc3a119e1c5611125358843d8cd8530f6f8b3fd1603221aebecb8ef`](https://stellar.expert/explorer/testnet/tx/2a79db923bc3a119e1c5611125358843d8cd8530f6f8b3fd1603221aebecb8ef) (ledger `6218008`, 2026-12-12T22:14:52Z) |
+
+Fee payers (temporary, throwaway, one per browser tab): laptop `GDOHL4KKCXC3HRF7NM5YPBGFI6DLAACQNJ3TH7H6BD42XK2TMYNHEZV4`,
+phone `GBXFB4ITPD5L3HMIJ2D5OALR3SXSKWZYUJLCVDCUW6DUJNQXURM2ZQUT`.
+
+**Repeat claim refused (laptop wallet):** after a reload, **Claim my share** showed "This wallet already
+claimed its share of this lifafa. Nothing was sent." and the button was disabled; nothing was signed or
+sent. Re-checked on chain: a dry run of `claim(4, CAIKV…UNHR4)` returns `Error(Contract, #8)` = `AlreadyClaimed`.
+Android phone: the claim worked and stellar.expert shows the transaction (screenshots kept by Rohan).
+
+Also on lifafa `4`: one more passkey-wallet claim, not listed in Rohan's report. Its timing (wallet
+created, then claimed 15 s later) matches the opt-in automated browser test; origin to be confirmed by Rohan:
+wallet [`CCHZFECPZZZKRHWD66LGT7ZSADVI6OI2D65EG5KGO3FOCTXH3ZX6DRKQ`](https://stellar.expert/explorer/testnet/contract/CCHZFECPZZZKRHWD66LGT7ZSADVI6OI2D65EG5KGO3FOCTXH3ZX6DRKQ)
+(deploy [`8bfcf79b…563719`](https://stellar.expert/explorer/testnet/tx/8bfcf79bc379570cc2bfe0f88ce46eb0d4372f6117b34e3c175393820f563719)),
+claim [`b43f645331489f6192b13722d28822347df996222f8fca10cec0b67c8aaa7430`](https://stellar.expert/explorer/testnet/tx/b43f645331489f6192b13722d28822347df996222f8fca10cec0b67c8aaa7430)
+(SUCCESS, ledger `6217862`, 1 USDC).
+
+`get_lifafa(4)` after these runs: 4 of 5 shares claimed:
+`{"amount_per_share":"10000000","claimed_count":4,"expires_at":1797198927,"refunded":false,"sender":"GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2","share_count":5}`
+
 ### First create from the web app (lifafa id `1`)
 
 Created on the create page (`web/`, http://localhost:5173/) with **Varial (formerly Freighter)** on testnet,
