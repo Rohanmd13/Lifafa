@@ -145,7 +145,15 @@ function startClaimer(section: HTMLElement, lifafaId: bigint, sender: string, am
   // Passkey option, loaded separately so the wallet option below never depends on it.
   const passkeyBody = section.querySelector<HTMLElement>("#passkey-body")!;
   void import("../passkeyCard")
-    .then((m) => m.mountPasskeyCard(passkeyBody))
+    .then((m) =>
+      m.mountPasskeyCard(passkeyBody, {
+        lifafaId,
+        onClaimed: (wallet) => {
+          claimedBy = wallet; // keeps this section visible even if that was the last share
+          void reloadLifafa(); // shares-left number updates
+        },
+      }),
+    )
     .catch((err) => {
       console.error(err);
       passkeyBody.innerHTML = `<p class="muted small">Fingerprint wallets couldn't load. Reload the page, or use a wallet below.</p>`;

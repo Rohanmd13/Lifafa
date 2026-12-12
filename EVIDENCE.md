@@ -131,6 +131,30 @@ derives exactly this address).
 | Wallet deploy tx (SUCCESS, ledger `6217654`, 2026-12-12T21:45:22Z) | `1fb424e36e133a3e25282d09e65242df61872ca08e5b12633cf880706f4f3d5b` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/1fb424e36e133a3e25282d09e65242df61872ca08e5b12633cf880706f4f3d5b) |
 | Fee payer (temporary, throwaway) | `GARDJ3R6KI5G3HDUJDLHPAS3XPUF7K6CAFJYUK4VHK5KQNLL6QOQF3HE` | [stellar.expert](https://stellar.expert/explorer/testnet/account/GARDJ3R6KI5G3HDUJDLHPAS3XPUF7K6CAFJYUK4VHK5KQNLL6QOQF3HE) |
 
+### First claim with a passkey wallet (lifafa id `4`): Chrome virtual authenticator, real testnet
+
+Automated run of `web/src/passkeyBrowser.testnet.test.ts` (opt-in) in real Google Chrome, with Chrome's
+WebAuthn **virtual authenticator** standing in for a fingerprint. On the real claim page `/l/4` it made
+a passkey wallet, tapped **Claim my share** (the authenticator signed the wallet's approval), and the
+**temporary fee payer** paid the fee. A second claim from the same wallet was refused with
+"already claimed" before any signing. Verified on chain (Stellar RPC `getTransaction`, `stellar contract
+invoke --send=no`): the transaction's only operation is Lifafa `claim(4, CCW2…5JGE)`, its only
+authorization entry is the C-wallet's, it returned `10000000`, and the wallet's USDC balance is
+`10000000` (1 USDC). No trustline step: a C-address wallet's USDC is held by the USDC token contract.
+
+Lifafa `4` was created for these tests with the local testnet identity `lifafa-dev`
+(5 shares × 1 USDC, 24 h, `expires_at` `1797198927`).
+
+| Item | Value | Link |
+|---|---|---|
+| `create` lifafa 4 (sender `GAEN…MYIX2`) | `c102a94373070fe3e226a9672a6568540d5abdc2a60f516f8e7a5dbbb55d99d4` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/c102a94373070fe3e226a9672a6568540d5abdc2a60f516f8e7a5dbbb55d99d4) |
+| Passkey wallet (virtual authenticator) | `CCW2RLZ57XHUO5OWPOQOIAW5CMSOFLS34RH7XBSZBGDKIAMH4ODY5JGE` | [stellar.expert](https://stellar.expert/explorer/testnet/contract/CCW2RLZ57XHUO5OWPOQOIAW5CMSOFLS34RH7XBSZBGDKIAMH4ODY5JGE) |
+| `claim` tx (SUCCESS, ledger `6217791`, 2026-12-12T21:56:47Z), 1 USDC | `f650b761d9cd1591db9ef5d1524eb5382206b98e2a77f0cbdd56b907eedacbd4` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/f650b761d9cd1591db9ef5d1524eb5382206b98e2a77f0cbdd56b907eedacbd4) |
+| Fee payer (temporary, throwaway) | `GBBUPIWOO2PFJRYKJ2SY65VRXRCNVRQG2GN3KWLD3FPPINV3TPMK55RL` | [stellar.expert](https://stellar.expert/explorer/testnet/account/GBBUPIWOO2PFJRYKJ2SY65VRXRCNVRQG2GN3KWLD3FPPINV3TPMK55RL) |
+
+After the run: `get_lifafa(4)` =
+`{"amount_per_share":"10000000","claimed_count":1,"expires_at":1797198927,"refunded":false,"sender":"GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2","share_count":5}`
+
 ### First create from the web app (lifafa id `1`)
 
 Created on the create page (`web/`, http://localhost:5173/) with **Varial (formerly Freighter)** on testnet,

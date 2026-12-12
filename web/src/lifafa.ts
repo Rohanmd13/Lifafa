@@ -1,5 +1,5 @@
 // Talks to the Lifafa contract through the generated bindings (web/packages/lifafa).
-import { Client, Errors, rpc, type Lifafa, type contract } from "lifafa";
+import { Client, Errors, rpc, scValToNative, type Lifafa, type contract } from "lifafa";
 import { config } from "./config";
 import type { CreateInput } from "./createInput";
 
@@ -131,4 +131,28 @@ export function errorText(err: unknown): string {
 /** True when the person said no in their wallet (wording differs between wallets). */
 export function isUserRejection(err: unknown): boolean {
   return /reject|denied|declin|cancel/i.test(errorText(err));
+}
+
+/** A claim call ready for a passkey wallet to sign: the contract call and its unsigned
+ *  authorizations, as base64 XDR (plain text, so any Stellar SDK copy can read them).
+ *  This is a dry run on testnet: it throws the contract's refusal (e.g. AlreadyClaimed). */
+export type ClaimCall = { func: string; auth: string[]; amount: bigint };
+
+export async function prepareClaimCall(lifafaId: bigint, claimer: string): Promise<ClaimCall> {
+  // No source account: the dry run only needs the claimer's authorization, not a fee payer.
+  const tx = await client().claim({ lifafa_id: lifafaId, claimer });
+  throwIfSimulationFailed(tx);
+  const op = tx.built?.operations[0];
+  if (!op || op.type !== "invokeHostFunction") throw new Error("claim dry run returned no contract call");
+  const auth = tx.simulationData.result.auth.map((entry) => entry.toXDR("base64"));
+  return { func: op.func.toXDR("base64"), auth, amount: tx.result };
+}
+
+/** The amount a finished claim transaction paid (its return value), read from Stellar RPC. */
+export async function claimedAmount(txHash: string): Promise<bigint> {
+  const done = await new rpc.Server(config.rpcUrl).getTransaction(txHash);
+  if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS || !done.returnValue) {
+    throw new Error(`claim transaction ${txHash} is ${done.status}`);
+  }
+  return BigInt(scValToNative(done.returnValue));
 }

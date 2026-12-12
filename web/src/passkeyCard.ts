@@ -1,20 +1,69 @@
 // "Claim with fingerprint" box on the claim page.
-// Step 3: makes or reopens the passkey wallet and shows its address. (Claiming with it is step 4.)
+// Tap 1 "Claim with fingerprint": makes (or reopens) the passkey wallet.
+// Tap 2 "Claim my share": the fingerprint signs the claim, and the share arrives in the wallet.
 import { config } from "./config";
-import { shortAddress } from "./format";
+import { formatUsdc, shortAddress } from "./format";
+import { claimWithPasskey } from "./passkeyClaim";
 import { passkeyWallets, passkeysSupported, type PasskeyOutcome, type PasskeyWallet } from "./passkeyWallet";
 
-export function mountPasskeyCard(box: HTMLElement): void {
+export interface PasskeyCardOptions {
+  /** The lifafa on this page. Without it the box only shows the wallet (no claim button). */
+  lifafaId?: bigint;
+  /** Called after a successful claim (the page re-reads the lifafa). */
+  onClaimed?: (wallet: string) => void;
+}
+
+export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions = {}): void {
   const showWallet = (wallet: PasskeyWallet): void => {
-    const link = `${config.explorerUrl}/contract/${wallet.contractId}`;
     box.innerHTML = `
       <p class="done">Your Lifafa wallet: <span data-f="addr"></span></p>
       <p class="small"><a data-f="link" target="_blank" rel="noopener">See it on stellar.expert (testnet) ↗</a></p>
+      <div data-f="claim"></div>
     `;
     const addr = box.querySelector<HTMLElement>('[data-f="addr"]')!;
     addr.textContent = shortAddress(wallet.contractId);
     addr.title = wallet.contractId;
-    box.querySelector<HTMLAnchorElement>('[data-f="link"]')!.href = link;
+    box.querySelector<HTMLAnchorElement>('[data-f="link"]')!.href = `${config.explorerUrl}/contract/${wallet.contractId}`;
+    if (options.lifafaId !== undefined) showClaim(box.querySelector<HTMLElement>('[data-f="claim"]')!, options.lifafaId, wallet);
+  };
+
+  const showClaim = (area: HTMLElement, lifafaId: bigint, wallet: PasskeyWallet): void => {
+    area.innerHTML = `
+      <button type="button" class="btn btn-claim btn-wide" data-f="go">Claim my share</button>
+      <p class="muted small" data-f="busy" hidden>Follow the fingerprint / Face ID prompt. Then your share is sent (about 10 seconds)…</p>
+      <p class="warning small" data-f="msg" hidden></p>
+    `;
+    const go = area.querySelector<HTMLButtonElement>('[data-f="go"]')!;
+    const busy = area.querySelector<HTMLElement>('[data-f="busy"]')!;
+    const msg = area.querySelector<HTMLElement>('[data-f="msg"]')!;
+    go.addEventListener("click", async () => {
+      go.disabled = true;
+      msg.hidden = true;
+      busy.hidden = false;
+      const out = await claimWithPasskey(lifafaId);
+      busy.hidden = true;
+      if (!out.ok) {
+        msg.textContent = out.message;
+        msg.hidden = false;
+        // Try again only makes sense for cancel / network / fee problems.
+        go.disabled = out.problem === "alreadyClaimed" || out.problem === "closed";
+        go.hidden = go.disabled;
+        return;
+      }
+      area.innerHTML = `
+        <p class="done done-big">🎉 <span data-f="amount"></span> USDC received!</p>
+        <p class="small"><a data-f="tx" target="_blank" rel="noopener">See the transaction on stellar.expert (testnet) ↗</a></p>
+        <p class="muted small" data-f="bal" hidden></p>
+      `;
+      area.querySelector<HTMLElement>('[data-f="amount"]')!.textContent = formatUsdc(out.amount);
+      area.querySelector<HTMLAnchorElement>('[data-f="tx"]')!.href = `${config.explorerUrl}/tx/${out.txHash}`;
+      if (out.balance !== undefined) {
+        const bal = area.querySelector<HTMLElement>('[data-f="bal"]')!;
+        bal.textContent = `Your Lifafa wallet now holds ${formatUsdc(out.balance)} USDC.`;
+        bal.hidden = false;
+      }
+      options.onClaimed?.(wallet.contractId);
+    });
   };
 
   const showChoices = (problem?: PasskeyOutcome & { ok: false }): void => {
