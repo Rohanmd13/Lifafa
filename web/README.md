@@ -61,6 +61,8 @@ npm test                  # unit tests + read-only testnet checks (needs interne
 
 # Optional: a live test that WRITES to testnet (throwaway account: Friendbot -> USDC trustline)
 $env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/onboarding.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE
+# Optional: live test of the TEMPORARY fee payer (Friendbot funds a throwaway account, which pays for one tx)
+$env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/tempFeePayer.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE
 npm run dev      # open http://localhost:5173
 npm run build    # production files in web\dist
 ```
