@@ -3,7 +3,9 @@
 // - Create: the phone/laptop asks for fingerprint / Face ID / Windows Hello and makes a passkey.
 //   The passkey's secret never leaves the device. A small smart-wallet contract (C...) is then
 //   put on testnet, with that passkey as its owner. The temporary fee payer pays the fee.
-// - Reconnect: "Use my fingerprint wallet" finds the wallet made earlier in THIS browser.
+// - Reconnect: "Use my fingerprint wallet" opens the wallet made earlier. If this browser has no
+//   record of it (data cleared, new browser, passkey synced from another device), it is found again
+//   from the passkey and public chain data (walletRecovery.ts), with the same single prompt.
 //
 // What is saved in this browser (localStorage, key "lifafa:passkey..."): only public data:
 // the passkey's ID and PUBLIC key, the wallet's C... address, and its creation transaction.
@@ -18,7 +20,9 @@ import {
   SmartAccountKit,
   type SmartAccountConfig,
 } from "smart-account-kit";
+import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { config } from "./config";
+import { addRecoveryHint, RecoveryStorage } from "./walletRecovery";
 import { FeePayerError, FUNDING_FAILED_MESSAGE, getFeePayerAddress } from "./tempFeePayer";
 import { installTempRelayer } from "./tempRelayer";
 
@@ -52,8 +56,8 @@ export const PASSKEY_MESSAGES: Record<PasskeyProblem, string> = {
   notFound:
     "No Lifafa wallet was found for that fingerprint. If you haven't made one yet, tap \"Claim with fingerprint\".",
   otherBrowser:
-    "Your Lifafa wallet exists, but it was made in a different browser (or this browser's data was cleared), " +
-    "so it can't be opened here. Open this link in the browser where you made it.",
+    "Your Lifafa wallet exists, but it couldn't be opened here right now. Please try again in a minute. " +
+    "If it still doesn't open, open this link in the browser where you made the wallet.",
   unknown: "Something went wrong. Please try again.",
 };
 
@@ -77,12 +81,26 @@ export function passkeysSupported(): boolean {
 
 /** Builds the kit for testnet. `overrides` are only for tests. */
 export function makePasskeyKit(overrides: Partial<SmartAccountConfig> = {}): SmartAccountKit {
-  const kit = new SmartAccountKit({
+  // Wallet storage that can also hold in-memory recovery hints (walletRecovery.ts).
+  const storage = new RecoveryStorage(overrides.storage ?? new LocalStorageAdapter("lifafa:passkey"));
+  const browserWebAuthn = overrides.webAuthn ?? { startRegistration, startAuthentication };
+  let kit: SmartAccountKit | undefined;
+  kit = new SmartAccountKit({
     rpcUrl: config.rpcUrl,
     networkPassphrase: config.networkPassphrase,
     ...config.passkey,
-    storage: new LocalStorageAdapter("lifafa:passkey"),
     ...overrides,
+    storage,
+    webAuthn: {
+      startRegistration: browserWebAuthn.startRegistration,
+      // Right after the fingerprint: if this browser doesn't know that passkey's wallet, find it
+      // from public chain data (step 5: reconnect after browser data was cleared).
+      startAuthentication: async (options) => {
+        const response = await browserWebAuthn.startAuthentication(options);
+        if (kit) await addRecoveryHint(storage, response.id, kit.deployerPublicKey);
+        return response;
+      },
+    },
   });
   installTempRelayer(kit); // TEMPORARY: the in-browser fee payer plays the relayer
   return kit;

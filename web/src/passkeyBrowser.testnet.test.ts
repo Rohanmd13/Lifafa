@@ -1,12 +1,13 @@
 // OPT-IN live browser test that WRITES to Stellar TESTNET: real Chrome, real WebAuthn, real wallet deploy.
 // Instead of a fingerprint it uses Chrome's VIRTUAL AUTHENTICATOR (the same one as DevTools → WebAuthn).
-// Needs Google Chrome installed, and an OPEN lifafa with at least 1 share left (LIFAFA_ID).
-// Skipped unless LIFAFA_LIVE_WRITE=1. Run it in PowerShell with (put your lifafa number instead of 4):
+// Needs Google Chrome installed. Skipped unless LIFAFA_LIVE_WRITE=1. Run it in PowerShell with:
+//   $env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/passkeyBrowser.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE
+// To ALSO do a real claim, add an open lifafa with a share left (each run uses ONE share):
 //   $env:LIFAFA_LIVE_WRITE = "1"; $env:LIFAFA_ID = "4"; npx vitest run src/passkeyBrowser.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE, Env:LIFAFA_ID
 //
 // It starts the app on http://localhost:5199 and checks: cancel → create → reload → reconnect →
-// REAL CLAIM of one share on the real claim page → second claim says "already claimed" →
-// "browser data cleared" message. Each run uses ONE share of that lifafa.
+// [real claim + "already claimed", if LIFAFA_ID] → ALL browser data cleared → "Use my fingerprint
+// wallet" finds the same wallet again from the passkey (step 5) → reload keeps it.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getUsdcBalance } from "./usdc";
 
@@ -35,10 +36,8 @@ describe.skipIf(!live)("passkey box in real Chrome with a virtual authenticator 
     await server?.close();
   });
 
-  it("cancel, create, reload, reconnect, claim, already-claimed, and 'data cleared' all work", async () => {
-    if (!lifafaId || !/^\d+$/.test(lifafaId)) {
-      throw new Error("Set LIFAFA_ID to an open lifafa number with at least 1 share left (see the command at the top).");
-    }
+  it("cancel, create, reload, reconnect, [claim, already-claimed], recover after data cleared", async () => {
+    if (lifafaId !== undefined && !/^\d+$/.test(lifafaId)) throw new Error("LIFAFA_ID must be a lifafa number.");
     const page = await browser!.newPage();
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("WebAuthn.enable");
@@ -101,35 +100,45 @@ describe.skipIf(!live)("passkey box in real Chrome with a virtual authenticator 
     await box.locator(".done").waitFor({ timeout: 60_000 });
     expect(await box.locator("a").getAttribute("href")).toBe(href);
 
-    // 5. REAL CLAIM on the real claim page: tap "Claim my share", the authenticator signs, 1 share arrives.
-    await page.goto(`${BASE}/l/${lifafaId}`);
-    const pk = page.locator("#passkey-body");
-    await pk.getByRole("button", { name: "Claim my share" }).waitFor({ timeout: 60_000 });
-    // The classic "I already have a wallet" box is still there, unchanged.
-    await page.locator("#wallet-body").getByRole("button", { name: "Connect wallet" }).waitFor({ timeout: 30_000 });
-    await pk.getByRole("button", { name: "Claim my share" }).click();
-    await pk.locator(".done-big").waitFor({ timeout: 120_000 });
-    expect(await pk.innerText()).toMatch(/USDC received!/);
-    const claimTx = await pk.locator('a[href*="/tx/"]').getAttribute("href");
-    expect(claimTx).toMatch(/\/tx\/[0-9a-f]{64}$/);
-    // On chain: the brand-new C... wallet holds exactly 1 share, with no trustline step ever.
-    expect(await getUsdcBalance(contractId)).toBe(10_000_000n);
-    expect(await pk.innerText()).toContain("now holds 1 USDC");
+    let claimTx: string | null = null;
+    if (lifafaId) {
+      // 5. REAL CLAIM on the real claim page: tap "Claim my share", the authenticator signs, 1 share arrives.
+      await page.goto(`${BASE}/l/${lifafaId}`);
+      const pk = page.locator("#passkey-body");
+      await pk.getByRole("button", { name: "Claim my share" }).waitFor({ timeout: 60_000 });
+      // The classic "I already have a wallet" box is still there, unchanged.
+      await page.locator("#wallet-body").getByRole("button", { name: "Connect wallet" }).waitFor({ timeout: 30_000 });
+      await pk.getByRole("button", { name: "Claim my share" }).click();
+      await pk.locator(".done-big").waitFor({ timeout: 120_000 });
+      expect(await pk.innerText()).toMatch(/USDC received!/);
+      claimTx = await pk.locator('a[href*="/tx/"]').getAttribute("href");
+      expect(claimTx).toMatch(/\/tx\/[0-9a-f]{64}$/);
+      // On chain: the brand-new C... wallet holds exactly 1 share, with no trustline step ever.
+      expect(await getUsdcBalance(contractId)).toBe(10_000_000n);
+      expect(await pk.innerText()).toContain("now holds 1 USDC");
 
-    // 6. Second claim from the same wallet: "already claimed", before any fingerprint prompt.
-    await page.goto(`${BASE}/l/${lifafaId}`);
-    await pk.getByRole("button", { name: "Claim my share" }).click();
-    await pk.locator(".warning:not([hidden])").waitFor({ timeout: 60_000 });
-    expect(await pk.innerText()).toContain("already claimed");
-    expect(await getUsdcBalance(contractId)).toBe(10_000_000n); // nothing more arrived
+      // 6. Second claim from the same wallet: "already claimed", before any fingerprint prompt.
+      await page.goto(`${BASE}/l/${lifafaId}`);
+      await pk.getByRole("button", { name: "Claim my share" }).click();
+      await pk.locator(".warning:not([hidden])").waitFor({ timeout: 60_000 });
+      expect(await pk.innerText()).toContain("already claimed");
+      expect(await getUsdcBalance(contractId)).toBe(10_000_000n); // nothing more arrived
+    } else {
+      console.log("LIFAFA_ID not set: skipping the real claim steps.");
+    }
 
-    // 7. All browser data cleared → clear message with the wallet's address, no second wallet.
+    // 7. ALL browser data cleared → "Use my fingerprint wallet" finds the SAME wallet from the passkey.
     await page.evaluate(() => localStorage.clear());
     await mountBox();
+    expect(await text()).toContain("Use my fingerprint wallet"); // nothing known here any more
     await click("Use my fingerprint wallet");
-    await box.locator(".warning:not([hidden])").waitFor({ timeout: 60_000 });
-    expect(await text()).toContain("made in a different browser");
-    expect((await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials).toHaveLength(1);
+    await box.locator(".done").waitFor({ timeout: 90_000 });
+    expect(await box.locator("a").getAttribute("href")).toBe(href);
+    expect((await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials).toHaveLength(1); // no second wallet
+    // The kit saved its own verified record again, so a reload reopens it silently.
+    expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).toContain(contractId);
+    await mountBox();
+    expect(await text()).toContain("Your Lifafa wallet");
 
     console.log(`passkey wallet (virtual authenticator) ${href}\n  claim tx ${claimTx}`);
   }, 300_000);

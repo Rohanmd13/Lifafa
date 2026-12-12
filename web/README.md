@@ -69,8 +69,10 @@ $env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/onboarding.testnet.test.ts; Rem
 $env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/tempFeePayer.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE
 # Optional: live test of a passkey wallet (software passkey; deploys a real wallet contract, paid by the fee payer)
 $env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/passkeyWallet.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE
-# Optional: real Chrome + virtual authenticator, incl. a REAL claim (needs Google Chrome and an open
-# lifafa with a share left; put its number instead of 4; each run uses one share)
+# Optional: real Chrome + virtual authenticator (needs Google Chrome): create, reconnect, and
+# find the wallet again after ALL browser data is cleared
+$env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/passkeyBrowser.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE
+# Same plus a REAL claim (open lifafa with a share left; put its number instead of 4; uses one share)
 $env:LIFAFA_LIVE_WRITE = "1"; $env:LIFAFA_ID = "4"; npx vitest run src/passkeyBrowser.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE, Env:LIFAFA_ID
 npm run dev      # open http://localhost:5173
 npm run build    # production files in web\dist

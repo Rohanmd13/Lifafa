@@ -11,6 +11,7 @@ import { rpc, xdr } from "lifafa";
 import { config } from "./config";
 import { createPasskeyWallets, makePasskeyKit } from "./passkeyWallet";
 import { getFeePayerAddress } from "./tempFeePayer";
+import { walletAddressFor } from "./walletRecovery";
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
 const live = env?.LIFAFA_LIVE_WRITE === "1";
@@ -50,6 +51,8 @@ describe.skipIf(!live)("passkey wallet on testnet (writes)", () => {
     if (!created.ok) throw new Error(`create failed: ${created.problem}`);
     const { contractId } = created.wallet;
     expect(contractId).toMatch(/^C[A-Z2-7]{55}$/);
+    // Step 5's formula gives exactly the address the kit used (passkey ID → wallet address).
+    expect(walletAddressFor(created.wallet.credentialId, kit.deployerPublicKey)).toBe(contractId);
 
     // The wallet contract really exists on testnet.
     const server = new rpc.Server(config.rpcUrl);

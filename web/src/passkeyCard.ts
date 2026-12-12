@@ -75,7 +75,8 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
       return;
     }
     box.innerHTML = `
-      <p class="muted small">No wallet app needed: your fingerprint, Face ID or Windows Hello makes a free Lifafa wallet (testnet).</p>
+      <p class="muted small">No wallet app needed: your fingerprint, Face ID or Windows Hello makes a free Lifafa wallet (testnet).
+        Made one before, even on another browser? Tap "Use my fingerprint wallet".</p>
       <div class="wallet-buttons">
         <button type="button" class="btn" data-f="create">Claim with fingerprint</button>
         <button type="button" class="btn btn-secondary" data-f="reconnect">Use my fingerprint wallet</button>
