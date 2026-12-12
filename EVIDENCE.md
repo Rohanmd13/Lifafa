@@ -112,6 +112,25 @@ After the run: claimer's USDC balance `10000000` (1 USDC); lifafa `2` is now ful
 
 Screenshots of this phone run are kept by Rohan in his `screenshots` folder (not in this repo).
 
+### Passkey ("Claim with fingerprint") wallet made on a phone (Android Chrome, live site)
+
+Made on **https://lifafa-orcin.vercel.app** in Android Chrome with **Claim with fingerprint**
+(passkey via Google Password Manager + fingerprint). Checked on the phone: the cancel message showed,
+the wallet was created, and a reload kept it. No claim yet (that is step 4).
+
+The wallet is an OpenZeppelin smart account (Smart Account Kit, account WASM
+`c514d35e…04b9e1`, stellar-accounts v0.8.0) owned by the phone's passkey. The deploy fee was paid by the
+**temporary in-browser Friendbot fee payer** (a throwaway testnet account made in the phone's browser;
+to be replaced by the OpenZeppelin Relayer). Verified on chain: Stellar RPC `getLedgerEntries` (the
+wallet's instance runs the WASM above) and `getTransaction` (the transaction's `createContractV2`
+derives exactly this address).
+
+| Item | Value | Link |
+|---|---|---|
+| Passkey wallet (C-address) | `CDO5D3KS4RMVXV6SPPPMWG75DJEHC23STJFRROGJYDLGOYCZWF3NQR77` | [stellar.expert](https://stellar.expert/explorer/testnet/contract/CDO5D3KS4RMVXV6SPPPMWG75DJEHC23STJFRROGJYDLGOYCZWF3NQR77) |
+| Wallet deploy tx (SUCCESS, ledger `6217654`, 2026-12-12T21:45:22Z) | `1fb424e36e133a3e25282d09e65242df61872ca08e5b12633cf880706f4f3d5b` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/1fb424e36e133a3e25282d09e65242df61872ca08e5b12633cf880706f4f3d5b) |
+| Fee payer (temporary, throwaway) | `GARDJ3R6KI5G3HDUJDLHPAS3XPUF7K6CAFJYUK4VHK5KQNLL6QOQF3HE` | [stellar.expert](https://stellar.expert/explorer/testnet/account/GARDJ3R6KI5G3HDUJDLHPAS3XPUF7K6CAFJYUK4VHK5KQNLL6QOQF3HE) |
+
 ### First create from the web app (lifafa id `1`)
 
 Created on the create page (`web/`, http://localhost:5173/) with **Varial (formerly Freighter)** on testnet,
