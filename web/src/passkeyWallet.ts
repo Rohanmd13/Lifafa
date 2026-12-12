@@ -1,0 +1,204 @@
+// Passkey ("Claim with fingerprint") wallets, built on the Smart Account Kit.
+//
+// - Create: the phone/laptop asks for fingerprint / Face ID / Windows Hello and makes a passkey.
+//   The passkey's secret never leaves the device. A small smart-wallet contract (C...) is then
+//   put on testnet, with that passkey as its owner. The temporary fee payer pays the fee.
+// - Reconnect: "Use my fingerprint wallet" finds the wallet made earlier in THIS browser.
+//
+// What is saved in this browser (localStorage, key "lifafa:passkey..."): only public data:
+// the passkey's ID and PUBLIC key, the wallet's C... address, and its creation transaction.
+// Nothing is sent to any server except Stellar testnet RPC/Horizon (public chain data).
+// The kit's indexer is OFF (config.passkey.indexerUrl = false).
+//
+// The passkey is tied to the site's hostname (the kit uses location.hostname when no rpId is set):
+// your own computer while developing, the fixed Vercel address later.
+
+import {
+  LocalStorageAdapter,
+  SmartAccountKit,
+  type SmartAccountConfig,
+} from "smart-account-kit";
+import { config } from "./config";
+import { FeePayerError, FUNDING_FAILED_MESSAGE, getFeePayerAddress } from "./tempFeePayer";
+import { installTempRelayer } from "./tempRelayer";
+
+export type PasskeyWallet = { contractId: string; credentialId: string };
+
+export type PasskeyProblem =
+  | "cancelled"
+  | "unsupported"
+  | "funding"
+  | "network"
+  | "deploy"
+  | "notFound"
+  | "otherBrowser"
+  | "unknown";
+
+export type PasskeyOutcome =
+  | { ok: true; wallet: PasskeyWallet }
+  | { ok: false; problem: PasskeyProblem; message: string; contractId?: string };
+
+/** Simple words for each problem. */
+export const PASSKEY_MESSAGES: Record<PasskeyProblem, string> = {
+  cancelled: "The fingerprint step was cancelled, so nothing changed. Tap the button to try again.",
+  unsupported:
+    "This browser can't use fingerprint wallets. Open this link in Chrome (Android) or Safari (iPhone), " +
+    "not inside WhatsApp or Telegram, or use a wallet you already have.",
+  funding: FUNDING_FAILED_MESSAGE,
+  network: "Couldn't reach Stellar testnet. Check your internet and try again.",
+  deploy:
+    "Your fingerprint was saved, but setting up the wallet didn't finish. " +
+    "Tap \"Claim with fingerprint\" again to finish it.",
+  notFound:
+    "No Lifafa wallet was found for that fingerprint. If you haven't made one yet, tap \"Claim with fingerprint\".",
+  otherBrowser:
+    "Your Lifafa wallet exists, but it was made in a different browser (or this browser's data was cleared), " +
+    "so it can't be opened here. Open this link in the browser where you made it.",
+  unknown: "Something went wrong. Please try again.",
+};
+
+/** The parts of the Smart Account Kit we use (lets tests pass a fake). */
+export type PasskeyKit = Pick<SmartAccountKit, "createWallet" | "connectWallet"> & {
+  credentials: Pick<SmartAccountKit["credentials"], "getAll" | "deploy">;
+};
+
+export interface PasskeyDeps {
+  kit: () => PasskeyKit;
+  supported: () => boolean;
+  /** Starts getting test XLM for the fee payer (runs while the fingerprint prompt is open). */
+  prefund: () => Promise<unknown>;
+}
+
+/** True when this browser can make and use passkeys at all. */
+export function passkeysSupported(): boolean {
+  const w = globalThis as { PublicKeyCredential?: unknown; isSecureContext?: boolean };
+  return typeof w.PublicKeyCredential === "function" && w.isSecureContext === true;
+}
+
+/** Builds the kit for testnet. `overrides` are only for tests. */
+export function makePasskeyKit(overrides: Partial<SmartAccountConfig> = {}): SmartAccountKit {
+  const kit = new SmartAccountKit({
+    rpcUrl: config.rpcUrl,
+    networkPassphrase: config.networkPassphrase,
+    ...config.passkey,
+    storage: new LocalStorageAdapter("lifafa:passkey"),
+    ...overrides,
+  });
+  installTempRelayer(kit); // TEMPORARY: the in-browser fee payer plays the relayer
+  return kit;
+}
+
+let sharedKit: SmartAccountKit | undefined;
+/** One kit for the whole page. The claim step (step 4) signs with this same kit. */
+export function getPasskeyKit(): SmartAccountKit {
+  return (sharedKit ??= makePasskeyKit());
+}
+
+function errorName(e: unknown): string {
+  return e instanceof Error || (e && typeof e === "object" && "name" in e) ? String((e as Error).name) : "";
+}
+
+/** Sort any error from the kit, the browser or the network into one simple problem. */
+export function passkeyProblem(err: unknown): { problem: PasskeyProblem; contractId?: string } {
+  const e = err as { name?: string; message?: string; code?: unknown; cause?: unknown; context?: { contractId?: unknown } };
+  const names = [errorName(e), errorName(e?.cause)];
+  const text = `${e?.message ?? ""} ${String(e?.code ?? "")}`;
+
+  if (err instanceof FeePayerError) return { problem: "funding" };
+  if (names.some((n) => n === "NotAllowedError" || n === "AbortError") || /CEREMONY_ABORTED|WEBAUTHN_CANCELLED/.test(text)) {
+    return { problem: "cancelled" };
+  }
+  if (names.some((n) => n === "NotSupportedError" || n === "SecurityError") || /not supported|WEBAUTHN_NOT_SUPPORTED/i.test(text)) {
+    return { problem: "unsupported" };
+  }
+  if (names[0] === "WalletProvenanceError") {
+    const id = e?.context?.contractId;
+    return { problem: "otherBrowser", contractId: typeof id === "string" ? id : undefined };
+  }
+  if (/not found on-chain|may not have been deployed/i.test(text)) return { problem: "notFound" };
+  if (/failed to fetch|network|timeout|timed out|ECONN|ENOTFOUND/i.test(text)) return { problem: "network" };
+  return { problem: "unknown" };
+}
+
+function fail(problem: PasskeyProblem, contractId?: string): PasskeyOutcome {
+  return { ok: false, problem, message: PASSKEY_MESSAGES[problem], contractId };
+}
+
+export function createPasskeyWallets(deps: PasskeyDeps) {
+  /** Silent: the wallet this browser used last (no prompt). Null if none. */
+  async function restore(): Promise<PasskeyWallet | null> {
+    if (!deps.supported()) return null;
+    try {
+      const r = await deps.kit().connectWallet();
+      return r ? { contractId: r.contractId, credentialId: r.credentialId } : null;
+    } catch (err) {
+      console.warn("passkey restore:", err);
+      return null;
+    }
+  }
+
+  /** "Claim with fingerprint": make a passkey and its wallet (or finish/reuse this browser's one). */
+  async function create(): Promise<PasskeyOutcome> {
+    if (!deps.supported()) return fail("unsupported");
+    // Get test XLM in parallel with the fingerprint prompt. The prompt must start right away,
+    // inside the tap (iPhones refuse a prompt that comes after a slow network call).
+    const funding = deps.prefund().then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    try {
+      const kit = deps.kit();
+      const local = await kit.credentials.getAll();
+
+      // Already made one in this browser? Reuse it, never make a second wallet by accident.
+      const deployed = local.find((c) => c.deploymentStatus === "deployed");
+      if (deployed) {
+        const r = await kit.connectWallet({ credentialId: deployed.credentialId });
+        if (r) return { ok: true, wallet: { contractId: r.contractId, credentialId: r.credentialId } };
+      }
+      // Fingerprint saved earlier but the wallet setup didn't finish? Finish it (no new prompt).
+      const unfinished = local.find((c) => c.deploymentStatus !== "deployed");
+      if (unfinished) {
+        const d = await kit.credentials.deploy(unfinished.credentialId, { autoSubmit: true });
+        if (!d.submitResult?.success) return (await funding) instanceof FeePayerError ? fail("funding") : fail("deploy");
+        const r = await kit.connectWallet({ credentialId: unfinished.credentialId }); // saves the session
+        return { ok: true, wallet: { contractId: r?.contractId ?? d.contractId, credentialId: unfinished.credentialId } };
+      }
+
+      const result = await kit.createWallet("Lifafa", "Lifafa wallet", { autoSubmit: true });
+      if (result.submitResult?.success) {
+        return { ok: true, wallet: { contractId: result.contractId, credentialId: result.credentialId } };
+      }
+      console.warn("passkey wallet deploy failed:", result.submitResult?.error);
+      return (await funding) instanceof FeePayerError ? fail("funding") : fail("deploy");
+    } catch (err) {
+      console.warn("passkey create:", err);
+      if ((await funding) instanceof FeePayerError) return fail("funding");
+      const { problem } = passkeyProblem(err);
+      return fail(problem === "unknown" || problem === "notFound" ? "deploy" : problem);
+    }
+  }
+
+  /** "Use my fingerprint wallet": open the wallet made earlier (asks for the fingerprint if needed). */
+  async function reconnect(): Promise<PasskeyOutcome> {
+    if (!deps.supported()) return fail("unsupported");
+    try {
+      const r = await deps.kit().connectWallet({ prompt: true });
+      if (r) return { ok: true, wallet: { contractId: r.contractId, credentialId: r.credentialId } };
+      return fail("notFound");
+    } catch (err) {
+      console.warn("passkey reconnect:", err);
+      const { problem, contractId } = passkeyProblem(err);
+      return fail(problem, contractId);
+    }
+  }
+
+  return { restore, create, reconnect };
+}
+
+// The app's passkey wallets: real kit, real browser check, temporary Friendbot fee payer.
+export const passkeyWallets = createPasskeyWallets({
+  kit: getPasskeyKit,
+  supported: passkeysSupported,
+  prefund: getFeePayerAddress,
+});

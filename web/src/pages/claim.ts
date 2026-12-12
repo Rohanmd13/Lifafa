@@ -2,6 +2,7 @@
 // Shows the lifafa (no wallet needed). While it is open: connect a wallet and check if it can claim.
 // New wallets get help: "Get test XLM" (testnet Friendbot) and "Add USDC to my wallet" (trustline).
 // When every check passes: a "Claim" button signs in the wallet and sends through Stellar RPC.
+// Above it: the "Claim with fingerprint" (passkey wallet) option, from passkeyCard.ts.
 import { chainNow, syncChainTime } from "../chainTime";
 import {
   checkBeforeDryRun,
@@ -37,6 +38,9 @@ export function renderClaim(root: HTMLElement, lifafaId: bigint): void {
 
     <section class="card" id="claim-section" hidden>
       <h2>Claim your share</h2>
+      <h3 class="option-title">Claim with fingerprint</h3>
+      <div id="passkey-body"></div>
+      <h3 class="option-title">I already have a wallet</h3>
       <div id="wallet-body"></div>
       <p class="warning small" id="claimer-notice" hidden></p>
       <p class="done small" id="claimer-done" hidden></p>
@@ -138,6 +142,14 @@ function startClaimer(section: HTMLElement, lifafaId: bigint, sender: string, am
     done: section.querySelector<HTMLElement>("#claimer-done")!,
     notice: section.querySelector<HTMLElement>("#claimer-notice")!,
   };
+  // Passkey option, loaded separately so the wallet option below never depends on it.
+  const passkeyBody = section.querySelector<HTMLElement>("#passkey-body")!;
+  void import("../passkeyCard")
+    .then((m) => m.mountPasskeyCard(passkeyBody))
+    .catch((err) => {
+      console.error(err);
+      passkeyBody.innerHTML = `<p class="muted small">Fingerprint wallets couldn't load. Reload the page, or use a wallet below.</p>`;
+    });
   walletCard = mountWalletCard(section.querySelector<HTMLElement>("#wallet-body")!, {
     showUsdcHelp: false, // the claimer status below explains each case
     onChange: (state) => void runChecks(state, ui, lifafaId, sender, amount),

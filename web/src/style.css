@@ -125,3 +125,4 @@ input:focus, select:focus { outline: 2px solid var(--color-primary); outline-off
 .done-big { font-size: 1.25rem; text-align: center; }
 .btn-claim { font-size: 1.15rem; padding: 14px 20px; }
 .wallet-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.option-title { font-size: 1rem; margin: 16px 0 6px; }
