@@ -63,7 +63,7 @@ fee-sponsored claim) in `EVIDENCE.md` at the repo root, with a Stellar explorer 
 - Commit after each working step with a clear message.
 - Never commit secret keys, `.env` files or seed phrases.
 
-## Current status (end of 2026-12-13 session)
+## Current status (end of 2026-12-15 session; see "NEXT SESSION" below)
 Passkey work for Deliverable 2, testnet only, live at https://lifafa-orcin.vercel.app (fixed production
 address; passkeys only work there, never on preview links):
 - Step 1 done `01fab52`: Smart Account Kit 0.11.1 + testnet config (indexer OFF).
@@ -99,7 +99,23 @@ Resolved: wallet `CCHZF…DRKQ` was Rohan's automated browser test (confirmed 20
   Friendbot backup; classic claim → Channels fee bump of the user-signed tx (Channels needs ≤ 60 s window
   AND fee = resource fee, so no inclusion fee), else an EXPLAINED 2nd signature, self-paid. `?sponsor=off`
   turns the sponsor off per page. Proven on testnet with lifafas 7–9 (EVIDENCE.md "Step 7B").
-  `lifafa-dev` has 7 test USDC (moved back from claimer-1/claimer-2: txs 248af2a5…, 38452270…). Waiting: Rohan's phone/browser checks on lifafa 6 (3 shares left).
+  `lifafa-dev` has 7 test USDC (moved back from claimer-1/claimer-2: txs 248af2a5…, 38452270…).
+  Committed as `e9ac52d` (Rohan pushes it himself; check `git status` for "ahead").
+
+NEXT SESSION (end of 2026-12-15): start here. Nothing new until these are done.
+- Step 7B phone/browser checks: 3 test claims on lifafa 6 (3 shares left, closes 2026-12-15 20:46:48 UTC =
+  16 Dec 02:16 IST). Each claim needs a different wallet (one claim per address).
+  1. Passkey claim on Rohan's phone from a WhatsApp link with a BRAND-NEW wallet → expect "Network fee paid by
+     Lifafa's sponsor".
+  2. Sponsored classic-wallet claim: `https://lifafa-orcin.vercel.app/l/6?debug=1` → one signature, sponsor pays,
+     debug line `Sponsor: on`.
+  3. Self-paid classic-wallet claim: `https://lifafa-orcin.vercel.app/l/6?sponsor=off&debug=1` → "You paid the
+     network fee (~0.0064 XLM)", debug line `Sponsor: off`.
+  Then: confirm each fee payer on chain and add the 3 claims to EVIDENCE.md "Step 7B".
+  If lifafa 6 has expired first, make a new 3-share test lifafa from `lifafa-dev` (7 test USDC).
+- Step 6 still open: waiting for Rohan's iPhone Telegram re-check on build `7aaa0a3` or newer (`?debug=1`
+  screenshot showing the Build line).
+- Step 5 question still open (below): which button Rohan tapped in the Android re-check.
 Open item (step 5 re-check FAILED on Android): after clearing Chrome site data, a NEW wallet was made instead
 of reopening `CDO5D…NQR77`. Find out which button Rohan tapped ("Claim with fingerprint" always makes a new
 wallet when the browser has no record) and agree a fix with him before changing anything.
