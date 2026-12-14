@@ -13,6 +13,7 @@ import {
 } from "../claimerCheck";
 import { claimView, formatTimeLeft, type ClaimView } from "../claimView";
 import { config } from "../config";
+import { mountDebugLine } from "../debugLine";
 import { formatTime, formatUsdc, shortAddress } from "../format";
 import {
   claimLifafa,
@@ -49,6 +50,7 @@ export function renderClaim(root: HTMLElement, lifafaId: bigint): void {
     </section>
   `;
   root.querySelector<HTMLElement>('[data-f="id"]')!.textContent = lifafaId.toString();
+  mountDebugLine(root); // only with ?debug=1
   void load(root, lifafaId);
 }
 

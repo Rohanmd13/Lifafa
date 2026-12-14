@@ -84,9 +84,14 @@ deploy and our Lifafa `claim`. Do one real submission of each first and report b
 - No server of ours. SOW fallback = classic-wallet users pay their own fee; the Friendbot fee payer is
   only an EXTRA testnet fallback for passkey wallets.
 
-Open item: confirm with Rohan that the lifafa 4 claim by wallet `CCHZF…DRKQ` (22:02 UTC = 03:32 IST) was
-his automated browser test. He wrote `CAIKV…UNHR4`, but `CAIKV` claimed at 03:42 IST (his DevTools run);
-EVIDENCE.md currently records `CCHZF…DRKQ` as his browser test.
+Resolved: wallet `CCHZF…DRKQ` was Rohan's automated browser test (confirmed 2026-12-15).
+- Step 6 (2026-12-15): phone checks on lifafa 5 (3 × 1 USDC, `lifafa-dev`, expires 2026-12-15 19:48 UTC) in
+  EVIDENCE.md. iPhone Telegram in-app browser blocks passkeys → in-app note + Copy link / Open in Chrome +
+  `?debug=1` line (`web/src/browserCheck.ts`, `web/src/debugLine.ts`). Waiting: Rohan's deploy + `?debug=1`
+  screenshots from Telegram/WhatsApp on both phones.
+Open item (step 5 re-check FAILED on Android): after clearing Chrome site data, a NEW wallet was made instead
+of reopening `CDO5D…NQR77`. Find out which button Rohan tapped ("Claim with fingerprint" always makes a new
+wallet when the browser has no record) and agree a fix with him before changing anything.
 
 Lifafa 4 (test lifafa, sender `lifafa-dev`): 4 of 5 shares claimed, expires 1797198927 (~2026-12-13 21:55 UTC).
 

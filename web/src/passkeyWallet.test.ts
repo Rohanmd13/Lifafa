@@ -5,6 +5,7 @@ import {
   createPasskeyWallets,
   PASSKEY_MESSAGES,
   passkeyProblem,
+  webAuthnErrorName,
   type PasskeyDeps,
   type PasskeyKit,
 } from "./passkeyWallet";
@@ -72,7 +73,7 @@ describe("create (Claim with fingerprint)", () => {
     const kit = fakeKit();
     kit.createWallet.mockRejectedValueOnce(cancelError());
     const { wallets } = setup(kit);
-    expect(await wallets.create()).toMatchObject({ ok: false, problem: "cancelled", message: PASSKEY_MESSAGES.cancelled });
+    expect(await wallets.create()).toMatchObject({ ok: false, problem: "cancelled", message: PASSKEY_MESSAGES.cancelled, errorName: "NotAllowedError" });
   });
 
   it("unsupported browser: says so and never starts the kit or Friendbot", async () => {
@@ -129,7 +130,7 @@ describe("reconnect (Use my fingerprint wallet)", () => {
   it("cancel: simple message", async () => {
     const kit = fakeKit();
     kit.connectWallet.mockRejectedValueOnce(cancelError());
-    expect(await setup(kit).wallets.reconnect()).toMatchObject({ ok: false, problem: "cancelled" });
+    expect(await setup(kit).wallets.reconnect()).toMatchObject({ ok: false, problem: "cancelled", errorName: "NotAllowedError" });
   });
 
   it("wallet made in another browser (indexer off): clear message with its address, no new wallet", async () => {
@@ -174,5 +175,14 @@ describe("passkeyProblem", () => {
     expect(passkeyProblem(Object.assign(new Error("bad rp id"), { name: "SecurityError" })).problem).toBe("unsupported");
     expect(passkeyProblem(new FeePayerError(FUNDING_FAILED_MESSAGE)).problem).toBe("funding");
     expect(passkeyProblem("weird").problem).toBe("unknown");
+  });
+});
+
+describe("webAuthnErrorName (for the in-app browser check and ?debug=1)", () => {
+  it("finds the browser's error name, also inside a wrapped error", () => {
+    expect(webAuthnErrorName(cancelError())).toBe("NotAllowedError");
+    expect(webAuthnErrorName(Object.assign(new Error("kit failed"), { cause: cancelError() }))).toBe("NotAllowedError");
+    expect(webAuthnErrorName(new TypeError("Failed to fetch"))).toBe("TypeError");
+    expect(webAuthnErrorName(new Error("plain"))).toBeUndefined();
   });
 });

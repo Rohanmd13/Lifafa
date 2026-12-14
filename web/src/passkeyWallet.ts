@@ -40,7 +40,7 @@ export type PasskeyProblem =
 
 export type PasskeyOutcome =
   | { ok: true; wallet: PasskeyWallet }
-  | { ok: false; problem: PasskeyProblem; message: string; contractId?: string };
+  | { ok: false; problem: PasskeyProblem; message: string; contractId?: string; errorName?: string };
 
 /** Simple words for each problem. */
 export const PASSKEY_MESSAGES: Record<PasskeyProblem, string> = {
@@ -112,8 +112,15 @@ export function getPasskeyKit(): SmartAccountKit {
   return (sharedKit ??= makePasskeyKit());
 }
 
-function errorName(e: unknown): string {
+export function errorName(e: unknown): string {
   return e instanceof Error || (e && typeof e === "object" && "name" in e) ? String((e as Error).name) : "";
+}
+
+/** The browser's own error name, also when the kit wrapped it (cause). Undefined for plain errors. */
+export function webAuthnErrorName(err: unknown): string | undefined {
+  const names = [errorName(err), errorName((err as { cause?: unknown })?.cause)];
+  const dom = ["NotAllowedError", "AbortError", "NotSupportedError", "SecurityError", "InvalidStateError"];
+  return names.find((n) => dom.includes(n)) ?? names.find((n) => n.endsWith("Error") && n !== "Error");
 }
 
 /** Sort any error from the kit, the browser or the network into one simple problem. */
@@ -138,8 +145,11 @@ export function passkeyProblem(err: unknown): { problem: PasskeyProblem; contrac
   return { problem: "unknown" };
 }
 
-function fail(problem: PasskeyProblem, contractId?: string): PasskeyOutcome {
-  return { ok: false, problem, message: PASSKEY_MESSAGES[problem], contractId };
+/** `errName`: the browser's error name (e.g. NotAllowedError), for the in-app check and ?debug=1. */
+function fail(problem: PasskeyProblem, contractId?: string, errName?: string): PasskeyOutcome {
+  const out: PasskeyOutcome & { ok: false } = { ok: false, problem, message: PASSKEY_MESSAGES[problem], contractId };
+  if (errName) out.errorName = errName;
+  return out;
 }
 
 export function createPasskeyWallets(deps: PasskeyDeps) {
@@ -193,7 +203,7 @@ export function createPasskeyWallets(deps: PasskeyDeps) {
       console.warn("passkey create:", err);
       if ((await funding) instanceof FeePayerError) return fail("funding");
       const { problem } = passkeyProblem(err);
-      return fail(problem === "unknown" || problem === "notFound" ? "deploy" : problem);
+      return fail(problem === "unknown" || problem === "notFound" ? "deploy" : problem, undefined, webAuthnErrorName(err));
     }
   }
 
@@ -207,7 +217,7 @@ export function createPasskeyWallets(deps: PasskeyDeps) {
     } catch (err) {
       console.warn("passkey reconnect:", err);
       const { problem, contractId } = passkeyProblem(err);
-      return fail(problem, contractId);
+      return fail(problem, contractId, webAuthnErrorName(err));
     }
   }
 

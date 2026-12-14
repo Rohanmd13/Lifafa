@@ -84,7 +84,7 @@ describe("claim with the fingerprint wallet", () => {
   it("fingerprint cancelled: nothing sent", async () => {
     const { deps, signAuthEntry, claim } = setup();
     signAuthEntry.mockRejectedValueOnce(cancelError());
-    expect(await claim(2n)).toMatchObject({ ok: false, problem: "cancelled", message: CLAIM_MESSAGES.cancelled });
+    expect(await claim(2n)).toMatchObject({ ok: false, problem: "cancelled", message: CLAIM_MESSAGES.cancelled, errorName: "NotAllowedError" });
     expect(deps.relayer.send).not.toHaveBeenCalled();
   });
 

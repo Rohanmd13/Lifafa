@@ -1,7 +1,18 @@
 // "Claim with fingerprint" box on the claim page.
 // Tap 1 "Claim with fingerprint": makes (or reopens) the passkey wallet.
 // Tap 2 "Claim my share": the fingerprint signs the claim, and the share arrives in the wallet.
+// In a browser that can't use passkeys (e.g. Telegram's built-in browser on iPhone, see browserCheck.ts)
+// the box says "open it in Safari / Chrome" with "Copy link" (and "Open in Chrome" on Android).
+// Passkey error names also go to the ?debug=1 line (debugLine.ts).
+import {
+  chromeIntentUrl,
+  detectBrowser,
+  isInAppBlock,
+  openElsewhereMessage,
+  passkeysBlockedHere,
+} from "./browserCheck";
 import { config } from "./config";
+import { noteDebugError } from "./debugLine";
 import { formatUsdc, shortAddress } from "./format";
 import { claimWithPasskey } from "./passkeyClaim";
 import { passkeyWallets, passkeysSupported, type PasskeyOutcome, type PasskeyWallet } from "./passkeyWallet";
@@ -14,6 +25,42 @@ export interface PasskeyCardOptions {
 }
 
 export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions = {}): void {
+  const info = detectBrowser(navigator.userAgent);
+  const noteError = noteDebugError; // shows on the ?debug=1 line (debugLine.ts)
+
+  // ---------- "open this link in Safari / Chrome" ----------
+  const showOpenElsewhere = (): void => {
+    const href = location.href.split("#")[0];
+    const browser = info.os === "android" ? "Chrome" : info.os === "ios" ? "Safari" : "Chrome or Safari";
+    box.innerHTML = `
+      <p class="warning small" data-f="msg"></p>
+      <div class="wallet-buttons">
+        ${info.os === "android" ? `<a class="btn" data-f="chrome">Open in Chrome</a>` : ""}
+        <button type="button" class="btn btn-secondary" data-f="copy">Copy link</button>
+      </div>
+      <input class="link-copy" data-f="link" readonly aria-label="Link to this lifafa" />
+      <p class="muted small" data-f="copied" hidden></p>
+      <p class="muted small">Or claim with a wallet app below.</p>
+    `;
+    box.querySelector<HTMLElement>('[data-f="msg"]')!.textContent = openElsewhereMessage(info);
+    const link = box.querySelector<HTMLInputElement>('[data-f="link"]')!;
+    link.value = href;
+    const chrome = box.querySelector<HTMLAnchorElement>('[data-f="chrome"]');
+    if (chrome) chrome.href = chromeIntentUrl(href);
+    const copied = box.querySelector<HTMLElement>('[data-f="copied"]')!;
+    box.querySelector('[data-f="copy"]')!.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(href);
+        copied.textContent = `Link copied. Open ${browser}, paste it in the address bar and go.`;
+      } catch {
+        link.focus();
+        link.select();
+        copied.textContent = "Press and hold the link above, then tap Copy.";
+      }
+      copied.hidden = false;
+    });
+  };
+
   const showWallet = (wallet: PasskeyWallet): void => {
     box.innerHTML = `
       <p class="done">Your Lifafa wallet: <span data-f="addr"></span></p>
@@ -43,6 +90,8 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
       const out = await claimWithPasskey(lifafaId);
       busy.hidden = true;
       if (!out.ok) {
+        noteError(out.errorName);
+        if (isInAppBlock(out.errorName, info)) return showOpenElsewhere();
         msg.textContent = out.message;
         msg.hidden = false;
         // Try again only makes sense for cancel / network / fee problems.
@@ -67,13 +116,7 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
   };
 
   const showChoices = (problem?: PasskeyOutcome & { ok: false }): void => {
-    if (!passkeysSupported()) {
-      box.innerHTML = `<p class="warning small" data-f="msg"></p>`;
-      box.querySelector<HTMLElement>('[data-f="msg"]')!.textContent =
-        "Fingerprint wallets don't work in this browser. Open this link in Chrome (Android) or Safari (iPhone), " +
-        "not inside WhatsApp or Telegram, or use a wallet you already have below.";
-      return;
-    }
+    if (!passkeysSupported() || passkeysBlockedHere(info)) return showOpenElsewhere();
     box.innerHTML = `
       <p class="muted small">No wallet app needed: your fingerprint, Face ID or Windows Hello makes a free Lifafa wallet (testnet).
         Made one before, even on another browser? Tap "Use my fingerprint wallet".</p>
@@ -98,8 +141,10 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
       busy.textContent = waitText;
       busy.hidden = false;
       const outcome = await action();
-      if (outcome.ok) showWallet(outcome.wallet);
-      else showChoices(outcome);
+      if (outcome.ok) return showWallet(outcome.wallet);
+      noteError(outcome.errorName);
+      if (isInAppBlock(outcome.errorName, info)) return showOpenElsewhere();
+      showChoices(outcome);
     };
     box.querySelector('[data-f="create"]')!.addEventListener("click", () =>
       void run(
@@ -112,7 +157,9 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
     );
   };
 
-  // Start: reopen the wallet this browser used last (no prompt), else show the two buttons.
+  // Start. In an iPhone app's built-in browser, Face ID never appears: say so straight away.
+  if (passkeysBlockedHere(info)) return showOpenElsewhere();
+  // Otherwise reopen the wallet this browser used last (no prompt), else show the two buttons.
   box.innerHTML = `<p class="muted small">Checking for a fingerprint wallet…</p>`;
   void passkeyWallets.restore().then((wallet) => (wallet ? showWallet(wallet) : showChoices()));
 }

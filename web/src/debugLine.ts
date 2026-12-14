@@ -1,0 +1,46 @@
+// The ?debug=1 line on the claim page: what this browser reports about passkeys, for a screenshot.
+// Shown even when the lifafa is closed, so it can be checked from any claim link.
+// Nothing is sent anywhere; it only shows text on the page.
+import { debugEnabled, debugLine, detectBrowser } from "./browserCheck";
+
+let line: HTMLElement | undefined;
+let lastErrorName: string | undefined;
+let platformAuthenticator: boolean | undefined;
+
+type Pkc = { isUserVerifyingPlatformAuthenticatorAvailable?: () => Promise<boolean> };
+const pkc = (): Pkc | undefined => (globalThis as { PublicKeyCredential?: Pkc }).PublicKeyCredential;
+
+function draw(): void {
+  if (!line) return;
+  const ua = navigator.userAgent;
+  line.textContent = debugLine({
+    ua,
+    info: detectBrowser(ua),
+    publicKeyCredential: typeof pkc() === "function",
+    platformAuthenticator,
+    lastErrorName,
+  });
+}
+
+/** Adds the line at the end of `parent` when the page was opened with ?debug=1. */
+export function mountDebugLine(parent: HTMLElement): void {
+  if (!debugEnabled(location.search)) return;
+  line = document.createElement("p");
+  line.className = "muted small debug-line";
+  parent.append(line);
+  draw();
+  void pkc()
+    ?.isUserVerifyingPlatformAuthenticatorAvailable?.()
+    .then((v) => {
+      platformAuthenticator = v;
+      draw();
+    })
+    .catch(() => undefined);
+}
+
+/** Remember the last passkey error name (e.g. NotAllowedError) and show it on the line. */
+export function noteDebugError(name: string | undefined): void {
+  if (!name) return;
+  lastErrorName = name;
+  draw();
+}

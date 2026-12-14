@@ -188,6 +188,57 @@ claim [`b43f645331489f6192b13722d28822347df996222f8fca10cec0b67c8aaa7430`](https
 `get_lifafa(4)` after these runs: 4 of 5 shares claimed:
 `{"amount_per_share":"10000000","claimed_count":4,"expires_at":1797198927,"refunded":false,"sender":"GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2","share_count":5}`
 
+### Step 6: iPhone Face ID + Telegram in-app browser (lifafa id `5`)
+
+Lifafa `5` was created for these checks with the local testnet identity `lifafa-dev`
+(3 shares × 1 USDC, 24 h, `expires_at` `1797364093` = 2026-12-15T19:48:13Z). Claim link:
+https://lifafa-orcin.vercel.app/l/5
+
+| Item | Value | Link |
+|---|---|---|
+| `create` lifafa 5 (sender `GAEN…MYIX2`), 3 USDC locked | `5adf4bd4e338453315700d34f2d64e62483772e3844c5ae105c2f9882cce2843` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/5adf4bd4e338453315700d34f2d64e62483772e3844c5ae105c2f9882cce2843) |
+
+`get_lifafa(5)` right after create:
+`{"amount_per_share":"10000000","claimed_count":0,"expires_at":1797364093,"refunded":false,"sender":"GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2","share_count":3}`
+
+#### Step 6 – phone checks (reported by Rohan, 2026-12-15; claims verified on chain)
+
+| # | Phone / how the link was opened | What happened | Result |
+|---|---|---|---|
+| 0 | Android Chrome, after clearing site data (step 5 re-check) | A **new** wallet was created and used; the old wallet `CDO5D…NQR77` was **not** reopened | **Fail** (open item, see below) |
+| 1 | iPhone Safari, Face ID | New passkey wallet made with Face ID, share claimed (🎉); after a reload the wallet reconnected and showed "already claimed" | Pass |
+| 2 | Android, Telegram in-app browser | Page loaded, fingerprint prompt appeared, share claimed (🎉) | Pass |
+| 3 | iPhone, Telegram in-app browser | Page loaded (1 of 3 left), but Face ID never appeared; both buttons showed "The fingerprint step was cancelled… try again", and retrying didn't help | **Fail** → fixed in the app (below) |
+| 4 | Android, WhatsApp link | Opened in the default browser; fingerprint worked | Pass |
+| 5 | iPhone, WhatsApp link | Opened in a browser; Face ID worked | Pass |
+| 6 | iPhone, Telegram → ⋯ → Open in Safari | Worked | Pass |
+| 7 | Android repeat claim | Rohan: "no" (not shown as "already claimed"; a new wallet had been made in check 0) | Open item |
+
+Claims on lifafa `5` (Stellar RPC `getEvents`, both 1 USDC, SUCCESS). Which phone made which wallet is
+still to be matched by Rohan:
+
+| Claimer wallet (C-address) | Claim tx | Time (UTC) |
+|---|---|---|
+| [`CDP5IRUYQCZW35CQAZECHK4GKETM3AJFEZQMXFA2BR525TXKXH4WQ4YV`](https://stellar.expert/explorer/testnet/contract/CDP5IRUYQCZW35CQAZECHK4GKETM3AJFEZQMXFA2BR525TXKXH4WQ4YV) | [`98e07c72a4a3229b582981d81ab362a9e5771d5dc530089578c566c262c2f22c`](https://stellar.expert/explorer/testnet/tx/98e07c72a4a3229b582981d81ab362a9e5771d5dc530089578c566c262c2f22c) | 2026-12-14T19:56:38Z (ledger `6250909`) |
+| [`CCFQNX2ZWHEZTVZ6UCT4XVRIB6KLFC3ZRSH3PP4HE236FEM7VA47WDXW`](https://stellar.expert/explorer/testnet/contract/CCFQNX2ZWHEZTVZ6UCT4XVRIB6KLFC3ZRSH3PP4HE236FEM7VA47WDXW) | [`3f185c5ca6e9e960922b1539bb68aba89cb130fca252e8d9e04c8e9af667d0c8`](https://stellar.expert/explorer/testnet/tx/3f185c5ca6e9e960922b1539bb68aba89cb130fca252e8d9e04c8e9af667d0c8) | 2026-12-14T20:00:03Z (ledger `6250950`) |
+
+`get_lifafa(5)` after these checks: 2 of 3 shares claimed (`"claimed_count":2`).
+
+**Telegram on iPhone:** inside Telegram's in-app browser, passkeys are blocked by iOS. The page opens
+from the Telegram link and the claim works after one extra tap (Open in Safari). Classic wallets are not
+affected by this (the block is in iOS's passkey prompt; a classic-wallet claim from Telegram was not run
+in this check).
+
+**App fix (web app only, no contract change):** `web/src/browserCheck.ts` reads the user agent. On an
+iPhone, a browser with `AppleWebKit` but no `Safari/`, or one naming Telegram / WhatsApp / FBAN / FBAV /
+Instagram, counts as an in-app browser; there the fingerprint buttons are replaced by "Telegram's browser
+can't use Face ID or fingerprint. Tap ⋯ → Open in Safari…" with a **Copy link** button, and a
+`NotAllowedError` there is shown as that note instead of "cancelled". On Android, when passkeys aren't
+available, the same note adds **Open in Chrome** (an `intent://` link to the same page). Real Safari and
+Chrome keep the normal "cancelled" message. Adding `?debug=1` to a claim link shows a line with the
+detection result, `PublicKeyCredential`, platform authenticator, last passkey error and the user agent.
+Still to do: Rohan's `?debug=1` screenshots from Telegram (and WhatsApp) on both phones after the deploy.
+
 ### First create from the web app (lifafa id `1`)
 
 Created on the create page (`web/`, http://localhost:5173/) with **Varial (formerly Freighter)** on testnet,

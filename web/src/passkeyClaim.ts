@@ -11,7 +11,7 @@
 
 import { Address, xdr } from "lifafa";
 import { claimedAmount, contractErrorName, prepareClaimCall, type ClaimCall } from "./lifafa";
-import { getPasskeyKit, passkeyProblem } from "./passkeyWallet";
+import { getPasskeyKit, passkeyProblem, webAuthnErrorName } from "./passkeyWallet";
 import { FeePayerError, FUNDING_FAILED_MESSAGE, getFeePayerAddress } from "./tempFeePayer";
 import { createTempRelayer, type KitRelayer } from "./tempRelayer";
 import { getUsdcBalance } from "./usdc";
@@ -27,7 +27,7 @@ export type ClaimProblem =
 
 export type PasskeyClaimOutcome =
   | { ok: true; amount: bigint; txHash: string; balance?: bigint }
-  | { ok: false; problem: ClaimProblem; message: string };
+  | { ok: false; problem: ClaimProblem; message: string; errorName?: string };
 
 export const CLAIM_MESSAGES: Record<ClaimProblem, string> = {
   alreadyClaimed: "This wallet already claimed its share of this lifafa. Nothing was sent.",
@@ -108,7 +108,9 @@ export function createPasskeyClaimer(deps: PasskeyClaimDeps) {
     } catch (err) {
       console.warn("passkey claim signing:", err);
       const { problem } = passkeyProblem(err);
-      return fail(problem === "cancelled" ? "cancelled" : problem === "network" ? "network" : "rejected");
+      const out = fail(problem === "cancelled" ? "cancelled" : problem === "network" ? "network" : "rejected");
+      const name = webAuthnErrorName(err);
+      return name && !out.ok ? { ...out, errorName: name } : out;
     }
 
     // 3. Fee payer pays; sent to testnet.
