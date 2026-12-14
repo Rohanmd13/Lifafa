@@ -247,6 +247,53 @@ appeared? Open this page in Safari or Chrome." The `?debug=1` line now starts wi
 shows how many ms the last passkey call took.
 Still to do: re-check on the iPhone in Telegram after this deploy, with a `?debug=1` screenshot.
 
+### Step 7A – fee sponsorship proof (OpenZeppelin Stellar Channels, testnet; lifafa id `6`)
+
+Opt-in test `web/src/channels.testnet.test.ts`: real Chrome with Chrome's **virtual authenticator** makes a
+passkey wallet and claims one share of lifafa `6`. Both calls go through **OpenZeppelin Stellar Channels
+(testnet instance, `https://channels.openzeppelin.com/testnet/`)** with our small client
+`web/src/channelsRelayer.ts` (`{"params":{"func","auth"}}`, `Authorization: Bearer <one project testnet key>`,
+key only in git-ignored `web/.env.local` as `VITE_CHANNELS_API_KEY`). The temporary fee payer and Friendbot
+are **not** used. The live app is unchanged (still the temporary fee payer until step 7B).
+
+Lifafa `6` was created for this with the local testnet identity `lifafa-dev` (5 shares × 1 USDC, 24 h,
+`expires_at` `1797367608` = 2026-12-15T20:46:48Z):
+
+| Item | Value | Link |
+|---|---|---|
+| `create` lifafa 6 (sender `GAEN…MYIX2`), 5 USDC locked, ledger `6251511` | `3bd2f5664813087f619d63ef0129540092c99a1b95fb7c741635b1403bd378b6` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/3bd2f5664813087f619d63ef0129540092c99a1b95fb7c741635b1403bd378b6) |
+
+The test ran **twice** (Rohan's run, then mine at 20:57:25Z); both passed, so there are two wallets and two
+claims. Read back from Stellar RPC `getTransaction` (fee from `feeCharged`; resource fee from the Soroban meta).
+Every one is a **fee bump**: the inner transaction's source is a Channels channel account, and the fee is paid
+by the Channels fund account **`GCNJB6V5YIODDSSCWXZ2VOKMRPRVZ2V723RRQS6STXE6NWTGVOJY35CN`**. That account is
+not ours: on Horizon it fee-bumped 200 different transactions between 13:46Z and 20:57Z that day. It is not the
+new wallet (a `C…` contract, which can't pay fees) and not a temporary fee payer (none was made in this test).
+
+| Run | Step | Tx hash | Fee paid by | Inner tx source (channel account) | Fee charged (XLM) |
+|---|---|---|---|---|---|
+| 1 (20:56Z) | Wallet creation → [`CDKGZLZBJMCHH7QJSZ43GZOJOLUO3AGTB7DPQ4GDG53QHW2SEDHIXG46`](https://stellar.expert/explorer/testnet/contract/CDKGZLZBJMCHH7QJSZ43GZOJOLUO3AGTB7DPQ4GDG53QHW2SEDHIXG46), ledger `6251627` | [`749e1dbc16bfd9522b8df284e85123b6f6f90f596ccdb17fbb3abff26a88f963`](https://stellar.expert/explorer/testnet/tx/749e1dbc16bfd9522b8df284e85123b6f6f90f596ccdb17fbb3abff26a88f963) | `GCNJB6…35CN` (Channels) | `GBETHNE33ZRJ7BY7OSVMKPL5XGPPXXKULI3PKUPRGL2OLRRJP57JCREK` | **0.0317351** = inclusion 0.0000200 + resource 0.0317151 |
+| 1 | `claim(6, CDKGZ…XG46)`, returned `10000000`, ledger `6251629` | [`8f4b3af519e21aa60bafe6d3b637303ef304b1066c413074a72a5d2d1a4e91b6`](https://stellar.expert/explorer/testnet/tx/8f4b3af519e21aa60bafe6d3b637303ef304b1066c413074a72a5d2d1a4e91b6) | `GCNJB6…35CN` (Channels) | `GCQ2ZYAS4526DYADC7HVOS6ESKVTU3CLF4LIJ54ZMYQ7MLJE4KITBQVC` | **0.0983272** = inclusion 0.0000200 + resource 0.0983072 |
+| 2 (20:57Z) | Wallet creation → [`CA6O2AR6IVZJVZX5T67JHFU4VHX7HBNTUXZUYCMKU7DOH5A563C7CI5Y`](https://stellar.expert/explorer/testnet/contract/CA6O2AR6IVZJVZX5T67JHFU4VHX7HBNTUXZUYCMKU7DOH5A563C7CI5Y), ledger `6251640` | [`9302338180f2ce420ecbb732cf06b64daf0e50453a1a1774a8a2cd8c647614c6`](https://stellar.expert/explorer/testnet/tx/9302338180f2ce420ecbb732cf06b64daf0e50453a1a1774a8a2cd8c647614c6) | `GCNJB6…35CN` (Channels) | `GANT3ZEYIYFGTSU3U3AE3BOZQVGE4TAJA6WA2KRY22NREBBGPYM6SAFC` | **0.0317351** = inclusion 0.0000200 + resource 0.0317151 |
+| 2 | `claim(6, CA6O2…CI5Y)`, returned `10000000`, ledger `6251642` | [`b9df14c4e2e6586d5198b97187d99aba561476b9f17afc84b1b511aaf9a25ed0`](https://stellar.expert/explorer/testnet/tx/b9df14c4e2e6586d5198b97187d99aba561476b9f17afc84b1b511aaf9a25ed0) | `GCNJB6…35CN` (Channels) | `GDHHTM5LKXFGBEY3RURM7FKGK4OQCFKNC3O7LKSTWLLCGMWOD2V7LKO5` | **0.0983265** = inclusion 0.0000200 + resource 0.0983065 |
+
+What each transaction carried (from its envelope): the claim's only authorization entry is signed by the
+claiming wallet (`C…`, i.e. the passkey); the wallet-creation call's only authorization entry is signed by
+`GAAH4OT36RRCCAGKARGPN2HLHT2NOBVFHO4GUHA6CF7UKQ4MMV24WQ4N`.
+**The wallet-creation call is signed by the kit's public built-in deployer key, which isn't a Lifafa secret:**
+smart-account-kit derives it from the fixed public seed `"openzeppelin-smart-account-kit"`, so anyone can
+compute it; it only fixes the new wallet's address. (Checked 2026-12-15: its testnet account does hold about
+19,093 test XLM, put there by others; anyone could spend that, and in these transactions it paid nothing:
+Channels paid every fee.)
+
+After both runs: each new wallet holds `10000000` (1 USDC) and `get_lifafa(6)` =
+`{"amount_per_share":"10000000","claimed_count":2,"expires_at":1797367608,"refunded":false,"sender":"GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2","share_count":5}`.
+
+Cost per lifafa (testnet fee prices; mainnet uses the same fee model, and network settings can differ): one
+new passkey wallet ≈ **0.0317 XLM**, one claim ≈ **0.0983 XLM**; the inclusion fee was only 0.00002 XLM each
+time, the rest is resource fee (mostly the new ledger entries the call writes). So a lifafa claimed by N
+first-time passkey users costs about N × 0.13 XLM in sponsored fees, or N × 0.098 XLM if they already have a wallet.
+
 ### First create from the web app (lifafa id `1`)
 
 Created on the create page (`web/`, http://localhost:5173/) with **Varial (formerly Freighter)** on testnet,

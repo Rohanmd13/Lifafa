@@ -90,6 +90,11 @@ Resolved: wallet `CCHZF…DRKQ` was Rohan's automated browser test (confirmed 20
   `?debug=1` line (`web/src/browserCheck.ts`, `web/src/debugLine.ts`). The user agent check did NOT catch
   iPhone Telegram, so a 2nd fix also treats a NotAllowedError under 1.5 s on iPhone as "blocked"
   (prompt timing in `passkeyWallet.ts`); debug line shows the build commit. Waiting: iPhone Telegram re-check.
+- Step 7A done (2026-12-15): Channels testnet accepts a passkey wallet creation AND our Lifafa `claim`
+  (`{"params":{"func","auth"}}`), fee-bumped and paid by Channels fund account `GCNJB6…35CN` (EVIDENCE.md
+  "Step 7A"). Client: `web/src/channelsRelayer.ts` (kit 0.11.1's RelayerClient sends no key / no `params`).
+  Key: `VITE_CHANNELS_API_KEY` in git-ignored `web/.env.local` only. Live app NOT switched yet (that is 7B).
+  Lifafa 6 (5 × 1 USDC, `lifafa-dev`, expires 2026-12-15 20:46:48 UTC): 2 of 5 claimed.
 Open item (step 5 re-check FAILED on Android): after clearing Chrome site data, a NEW wallet was made instead
 of reopening `CDO5D…NQR77`. Find out which button Rohan tapped ("Claim with fingerprint" always makes a new
 wallet when the browser has no record) and agree a fix with him before changing anything.
