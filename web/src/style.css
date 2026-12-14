@@ -129,3 +129,4 @@ a.btn { text-decoration: none; }
 .link-copy { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; font-size: 0.85rem; }
 .debug-line { overflow-wrap: anywhere; }
 .option-title { font-size: 1rem; margin: 16px 0 6px; }
+.fee-line { display: block; margin-top: 6px; font-size: 0.85rem; font-weight: 400; color: var(--color-muted); }

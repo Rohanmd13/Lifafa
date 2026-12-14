@@ -1,7 +1,10 @@
 // Talks to the Lifafa contract through the generated bindings (web/packages/lifafa).
-import { Client, Errors, rpc, scValToNative, type Lifafa, type contract } from "lifafa";
+import { Client, Errors, rpc, scValToNative, TransactionBuilder, type Lifafa, type Transaction, type contract } from "lifafa";
+import { chainNow } from "./chainTime";
 import { config } from "./config";
 import type { CreateInput } from "./createInput";
+import { makeSponsor, SPONSORED_WINDOW_SECONDS, submitClassic } from "./feeSponsor";
+import type { KitRelayer } from "./tempRelayer";
 
 export type { Lifafa };
 export type SignTransaction = contract.SignTransaction;
@@ -82,33 +85,112 @@ export async function createLifafa(
   return { lifafaId, txHash };
 }
 
-export type ClaimResult = { amount: bigint; txHash: string };
+export type ClaimResult = {
+  amount: bigint;
+  txHash: string;
+  /** Who paid the network fee (feeSponsor.ts). */
+  paidBy: "sponsor" | "you";
+  /** What the user paid, in stroops (self-paid only; undefined if it couldn't be read). */
+  feeStroops?: bigint;
+  /** Why the sponsor wasn't used (self-paid only). */
+  why?: string;
+};
 
 /**
- * Real `claim`: simulate, ask the claimer's wallet to sign, send via Stellar RPC, wait for the result.
- * Returns the amount the contract paid and the tx hash. `onSigned` lets the page say "Sending…".
+ * Seconds to give `timeoutInSeconds` so the signed claim is valid for SPONSORED_WINDOW_SECONDS on the
+ * NETWORK's clock (Channels refuses more than 60 s ahead; a phone clock can be off).
+ */
+export function sponsoredTimeout(chainNowSec: number, localNowSec: number): number {
+  return Math.max(15, Math.floor(SPONSORED_WINDOW_SECONDS + (chainNowSec - localNowSec)));
+}
+
+/** Ask the wallet to sign a transaction XDR; returns the signed XDR, or throws the wallet's error. */
+async function signWith(signTransaction: SignTransaction, xdr: string, address: string): Promise<string> {
+  const { signedTxXdr, error } = await signTransaction(xdr, { networkPassphrase: config.networkPassphrase, address });
+  if (error) throw error instanceof Error ? error : new Error(errorText(error));
+  if (!signedTxXdr) throw new Error("The wallet returned no signed transaction.");
+  return signedTxXdr;
+}
+
+/** Fee charged by a finished transaction, in stroops (undefined if it can't be read). */
+export async function feeChargedStroops(txHash: string): Promise<bigint | undefined> {
+  try {
+    const done = await new rpc.Server(config.rpcUrl).getTransaction(txHash);
+    if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) return undefined;
+    return BigInt(done.resultXdr.feeCharged().toString());
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Real `claim` with a classic wallet.
+ * - With a sponsor (OZ Channels): the wallet signs a claim with NO inclusion fee (Channels requires
+ *   "transaction fee = resource fee"; its fee bump pays the rest) and a short window (≤ 60 s). Channels
+ *   fee-bumps it and pays.
+ * - If the sponsor is missing, down, says no (FEE_LIMIT_EXCEEDED, POOL_CAPACITY, any error), or the
+ *   approval took too long: that first signed claim can NOT be sent normally (no inclusion fee), so
+ *   `onSecondSignature(why)` tells the page to explain, then the wallet signs a normal claim once more
+ *   and it is sent through Stellar RPC: the user pays their own fee (SOW fallback).
+ * - Without a sponsor at all: one normal signature, the user pays (as before step 7B).
+ * `onSigned` lets the page say "Sending…".
  */
 export async function claimLifafa(
   lifafaId: bigint,
   claimer: string,
   signTransaction: SignTransaction,
   onSigned?: () => void,
+  sponsor: Pick<KitRelayer, "sendXdr"> | null = makeSponsor(),
+  onSecondSignature?: (why: string) => void,
 ): Promise<ClaimResult> {
   const signAndReport: SignTransaction = async (xdr, opts) => {
     const signed = await signTransaction(xdr, opts);
     onSigned?.();
     return signed;
   };
+  const args = { lifafa_id: lifafaId, claimer };
 
-  const tx = await client(claimer, signAndReport).claim({ lifafa_id: lifafaId, claimer });
-  throwIfSimulationFailed(tx); // e.g. someone took the last share a moment ago
+  /** A normal claim: the user's account pays the whole fee. */
+  const selfPaid = async (why: string): Promise<ClaimResult> => {
+    const tx = await client(claimer, signAndReport).claim(args);
+    throwIfSimulationFailed(tx); // e.g. someone took the last share a moment ago
+    const sent = await tx.signAndSend();
+    const txHash = sent.sendTransactionResponse?.hash ?? "";
+    const amount = sent.result; // throws if the transaction failed on chain
+    return { amount, txHash, paidBy: "you", feeStroops: await feeChargedStroops(txHash), why };
+  };
 
-  const sent = await tx.signAndSend();
-  const txHash = sent.sendTransactionResponse?.hash ?? "";
-  const amount = sent.result; // throws if the transaction failed on chain
-  return { amount, txHash };
+  if (!sponsor) return selfPaid("no sponsor key");
+
+  const tx = await client(claimer, signAndReport).claim(args, {
+    fee: "0", // no inclusion fee: Channels' fee bump pays it
+    timeoutInSeconds: sponsoredTimeout(chainNow(), Date.now() / 1000),
+  });
+  throwIfSimulationFailed(tx);
+  // First signature, on the assembled transaction AS IT IS. (Not `tx.sign()`: it re-times the
+  // transaction and, in this SDK version, counts the resource fee twice, so Channels says FEE_MISMATCH.)
+  const built = tx.built!;
+  const signedXdr = await signWith(signAndReport, built.toXDR(), claimer);
+  const signed = TransactionBuilder.fromXDR(signedXdr, config.networkPassphrase) as Transaction;
+  const maxTime = Number(signed.timeBounds?.maxTime ?? 0);
+
+  let selfResult: ClaimResult | undefined;
+  const r = await submitClassic({
+    signedXdr: signed.toXDR(),
+    sponsor: maxTime > 0 && chainNow() >= maxTime - 2 ? null : sponsor,
+    noSponsorWhy: "your wallet approval took longer than the sponsor allows",
+    sendSelf: async (why) => {
+      onSecondSignature?.(why); // the page explains before the wallet asks again
+      const res = await selfPaid(why);
+      selfResult = res;
+      return res.txHash;
+    },
+  });
+  if (r.paidBy === "sponsor") {
+    return { amount: await claimedAmount(r.hash), txHash: r.hash, paidBy: "sponsor" };
+  }
+  return selfResult!;
 }
-
 /**
  * Turn "Error(Contract, #5)" into "NotFound" for READ calls on the Lifafa contract.
  * Do not use for create: the USDC token contract has its own error numbers that overlap ours.

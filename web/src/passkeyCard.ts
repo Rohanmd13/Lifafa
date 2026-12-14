@@ -15,6 +15,7 @@ import {
 } from "./browserCheck";
 import { config } from "./config";
 import { noteDebugError } from "./debugLine";
+import { feeLine, reportFee } from "./feeSponsor";
 import { formatUsdc, shortAddress } from "./format";
 import { claimWithPasskey } from "./passkeyClaim";
 import { passkeyWallets, passkeysSupported, type PasskeyOutcome, type PasskeyWallet } from "./passkeyWallet";
@@ -149,7 +150,15 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
         <p class="done done-big">🎉 <span data-f="amount"></span> USDC received!</p>
         <p class="small"><a data-f="tx" target="_blank" rel="noopener">See the transaction on stellar.expert (testnet) ↗</a></p>
         <p class="muted small" data-f="bal" hidden></p>
+        <p class="muted small" data-f="fee" hidden></p>
       `;
+      if (out.paidBy) {
+        const note = { paidBy: out.paidBy, why: out.why };
+        reportFee(note);
+        const fee = area.querySelector<HTMLElement>('[data-f="fee"]')!;
+        fee.textContent = feeLine(note);
+        fee.hidden = false;
+      }
       area.querySelector<HTMLElement>('[data-f="amount"]')!.textContent = formatUsdc(out.amount);
       area.querySelector<HTMLAnchorElement>('[data-f="tx"]')!.href = `${config.explorerUrl}/tx/${out.txHash}`;
       if (out.balance !== undefined) {

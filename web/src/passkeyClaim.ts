@@ -4,8 +4,8 @@
 //      refuse (already claimed, empty, expired…), we say so BEFORE asking for the fingerprint.
 //   2. The fingerprint / Face ID signs the wallet's approval (an "authorization entry").
 //      Nothing else is signed by the passkey.
-//   3. The temporary relayer (tempRelayer.ts) wraps it in a transaction, the temporary fee payer
-//      pays the fee, and it is sent to testnet with a time limit from the network's clock.
+//   3. The sponsor (OZ Channels, feeSponsor.ts) builds the transaction from its own account and pays
+//      the fee with a fee bump. Only if it fails: the TESTNET-ONLY temporary fee payer (tempRelayer.ts).
 //   4. We read the amount paid and the wallet's new USDC balance.
 // The Lifafa contract is unchanged: `claimer.require_auth()` works the same for a C... wallet.
 
@@ -13,7 +13,8 @@ import { Address, xdr } from "lifafa";
 import { claimedAmount, contractErrorName, prepareClaimCall, type ClaimCall } from "./lifafa";
 import { getPasskeyKit, lastPromptDuration, passkeyProblem, resetPromptTiming, webAuthnErrorName } from "./passkeyWallet";
 import { FeePayerError, FUNDING_FAILED_MESSAGE, getFeePayerAddress } from "./tempFeePayer";
-import { createTempRelayer, type KitRelayer } from "./tempRelayer";
+import type { KitRelayer } from "./tempRelayer";
+import { getPasskeyRelayer, sponsorConfigured, type FeePaidBy } from "./feeSponsor";
 import { getUsdcBalance } from "./usdc";
 
 export type ClaimProblem =
@@ -26,7 +27,7 @@ export type ClaimProblem =
   | "notConnected";
 
 export type PasskeyClaimOutcome =
-  | { ok: true; amount: bigint; txHash: string; balance?: bigint }
+  | { ok: true; amount: bigint; txHash: string; balance?: bigint; paidBy?: FeePaidBy; why?: string }
   | { ok: false; problem: ClaimProblem; message: string; errorName?: string; promptMs?: number };
 
 export const CLAIM_MESSAGES: Record<ClaimProblem, string> = {
@@ -47,7 +48,8 @@ const DEFAULT_RULE = [0];
 export interface PasskeyClaimDeps {
   kit: () => { contractId: string | undefined; signAuthEntry(entry: string, o: { contextRuleIds: number[] }): Promise<string> };
   prepareClaim: (lifafaId: bigint, claimer: string) => Promise<ClaimCall>;
-  relayer: KitRelayer;
+  /** Sends the call; may say who paid (feeSponsor.ts). */
+  relayer: KitRelayer & { readonly lastPaidBy?: FeePaidBy; readonly lastWhy?: string };
   prefund: () => Promise<unknown>;
   claimedAmount: (txHash: string) => Promise<bigint>;
   balanceOf: (address: string) => Promise<bigint>;
@@ -135,16 +137,17 @@ export function createPasskeyClaimer(deps: PasskeyClaimDeps) {
     // 4. What arrived. (If these reads fail, the claim still worked.)
     const amount = await deps.claimedAmount(sent.hash).catch(() => call.amount);
     const balance = await deps.balanceOf(wallet).catch(() => undefined);
-    return { ok: true, amount, txHash: sent.hash, balance };
+    return { ok: true, amount, txHash: sent.hash, balance, paidBy: deps.relayer.lastPaidBy, why: deps.relayer.lastWhy };
   };
 }
 
-// The app's passkey claim: the shared kit, the temporary relayer and fee payer.
+// The app's passkey claim: the shared kit; fees by the sponsor, else the TESTNET-ONLY temporary fee payer.
 export const claimWithPasskey = createPasskeyClaimer({
   kit: getPasskeyKit,
   prepareClaim: prepareClaimCall,
-  relayer: createTempRelayer(),
-  prefund: getFeePayerAddress,
+  relayer: getPasskeyRelayer(),
+  // TESTNET-ONLY backup: fetch Friendbot test XLM up front only when there is no sponsor.
+  prefund: () => (sponsorConfigured() ? Promise.resolve() : getFeePayerAddress()),
   claimedAmount,
   balanceOf: getUsdcBalance,
 });

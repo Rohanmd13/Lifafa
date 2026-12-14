@@ -2,11 +2,13 @@
 // Shown even when the lifafa is closed, so it can be checked from any claim link.
 // Nothing is sent anywhere; it only shows text on the page.
 import { debugEnabled, debugLine, detectBrowser } from "./browserCheck";
+import { feeDebugText, onFeeNote, sponsorConfigured } from "./feeSponsor";
 
 let line: HTMLElement | undefined;
 let lastErrorName: string | undefined;
 let lastPromptMs: number | undefined;
 let platformAuthenticator: boolean | undefined;
+let lastFee: string | undefined;
 
 type Pkc = { isUserVerifyingPlatformAuthenticatorAvailable?: () => Promise<boolean> };
 const pkc = (): Pkc | undefined => (globalThis as { PublicKeyCredential?: Pkc }).PublicKeyCredential;
@@ -14,7 +16,8 @@ const pkc = (): Pkc | undefined => (globalThis as { PublicKeyCredential?: Pkc })
 function draw(): void {
   if (!line) return;
   const ua = navigator.userAgent;
-  line.textContent = debugLine({
+  const fee = `Sponsor: ${sponsorConfigured() ? "on" : "off"} · Last fee paid by: ${lastFee ?? "–"}`;
+  line.textContent = `Fee: ${fee} · ` + debugLine({
     ua,
     info: detectBrowser(ua),
     publicKeyCredential: typeof pkc() === "function",
@@ -31,6 +34,10 @@ export function mountDebugLine(parent: HTMLElement): void {
   line = document.createElement("p");
   line.className = "muted small debug-line";
   parent.append(line);
+  onFeeNote((n) => {
+    lastFee = feeDebugText(n);
+    draw();
+  });
   draw();
   void pkc()
     ?.isUserVerifyingPlatformAuthenticatorAvailable?.()

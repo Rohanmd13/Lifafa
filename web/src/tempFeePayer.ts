@@ -1,12 +1,13 @@
 // =====================================================================================
-// TEMPORARY – testnet only – replace with OpenZeppelin Relayer / fee sponsor in the
-// fee-sponsorship step.
+// TESTNET-ONLY BACKUP (since step 7B). The main fee payer is the sponsor, OZ Stellar Channels
+// (feeSponsor.ts). This is used ONLY when Channels fails, for passkey wallets, and only on testnet.
+// It cannot exist on mainnet (Friendbot is testnet-only).
 // =====================================================================================
 //
 // Why this exists: every Stellar transaction needs a small fee in XLM, paid by a normal
 // G... account. A new passkey ("Claim with fingerprint") wallet is a C... contract and has
-// no XLM, so someone else must pay. Until the fee-sponsorship step, the person's OWN
-// browser makes a throwaway testnet account, fills it once with free test XLM from
+// no XLM, so someone else must pay. Normally the sponsor (OZ Channels) pays. As a TESTNET-ONLY
+// backup when Channels fails, the person's OWN browser makes a throwaway testnet account, fills it once with free test XLM from
 // Friendbot, and uses it only to pay fees.
 //
 // Safety rules (do not loosen):

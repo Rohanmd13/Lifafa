@@ -1,15 +1,15 @@
 // =====================================================================================
-// TEMPORARY – testnet only – replace with OpenZeppelin Relayer / fee sponsor in the
-// fee-sponsorship step.
+// TESTNET-ONLY BACKUP (since step 7B): used only when the sponsor, OZ Stellar Channels, fails.
+// feeSponsor.ts tries Channels first. Friendbot test XLM does not exist on mainnet.
 // =====================================================================================
 //
 // The Smart Account Kit sends passkey-wallet transactions to a "relayer": a service that
-// wraps them in a normal Stellar transaction and pays the fee. Until the fee-sponsorship
-// step, this file plays that relayer, inside the browser: it wraps the kit's call in a
+// wraps them in a normal Stellar transaction and pays the fee. The real one is OZ Channels
+// (channelsRelayer.ts). When it fails, this file plays the relayer as a testnet backup, inside the browser: it wraps the kit's call in a
 // transaction paid by the temporary fee payer (tempFeePayer.ts) and sends it to testnet RPC.
 //
-// Swapping it out later: delete this file and give the kit a real `relayerUrl` in
-// passkeyWallet.ts. Nothing else changes.
+// Before mainnet: delete this file and tempFeePayer.ts, and make getPasskeyRelayer() (feeSponsor.ts)
+// use Channels only.
 //
 // Only public data passes through here (the call and its signed authorizations).
 // The fee payer's secret never leaves tempFeePayer.ts.

@@ -25,6 +25,7 @@ import { config } from "./config";
 import { addRecoveryHint, RecoveryStorage } from "./walletRecovery";
 import { FeePayerError, FUNDING_FAILED_MESSAGE, getFeePayerAddress } from "./tempFeePayer";
 import { installTempRelayer } from "./tempRelayer";
+import { getPasskeyRelayer, sponsorConfigured } from "./feeSponsor";
 
 export type PasskeyWallet = { contractId: string; credentialId: string };
 
@@ -130,7 +131,8 @@ export function makePasskeyKit(overrides: Partial<SmartAccountConfig> = {}): Sma
       },
     },
   });
-  installTempRelayer(kit); // TEMPORARY: the in-browser fee payer plays the relayer
+  // Fees: OZ Channels (sponsor) first; the TESTNET-ONLY temporary fee payer only if Channels fails (feeSponsor.ts).
+  installTempRelayer(kit, getPasskeyRelayer());
   return kit;
 }
 
@@ -265,5 +267,6 @@ export function createPasskeyWallets(deps: PasskeyDeps) {
 export const passkeyWallets = createPasskeyWallets({
   kit: getPasskeyKit,
   supported: passkeysSupported,
-  prefund: getFeePayerAddress,
+  // TESTNET-ONLY backup: fetch Friendbot test XLM up front only when there is no sponsor.
+  prefund: () => (sponsorConfigured() ? Promise.resolve() : getFeePayerAddress()),
 });

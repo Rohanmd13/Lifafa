@@ -291,8 +291,76 @@ After both runs: each new wallet holds `10000000` (1 USDC) and `get_lifafa(6)` =
 
 Cost per lifafa (testnet fee prices; mainnet uses the same fee model, and network settings can differ): one
 new passkey wallet ≈ **0.0317 XLM**, one claim ≈ **0.0983 XLM**; the inclusion fee was only 0.00002 XLM each
-time, the rest is resource fee (mostly the new ledger entries the call writes). So a lifafa claimed by N
+time, the rest is resource fee (for a claim, mostly the wallet contract checking the passkey signature: a
+classic-wallet claim of the same lifafa costs only ~0.0064 XLM, see Step 7B). So a lifafa claimed by N
 first-time passkey users costs about N × 0.13 XLM in sponsored fees, or N × 0.098 XLM if they already have a wallet.
+
+### Step 7B – fee sponsorship in the live app (how it works, and testnet proof)
+
+**How sponsorship works for each wallet type** (code: `web/src/feeSponsor.ts`, `web/src/channelsRelayer.ts`).
+Sponsor = **OpenZeppelin Stellar Channels, testnet instance**, called straight from the browser with ONE
+project testnet key (`VITE_CHANNELS_API_KEY`, set in Vercel; visible in the browser, acceptable for a free
+testnet key only). Lifafa runs no server and holds no signing keys.
+
+- **Passkey wallets (wallet creation and claim):** the browser sends only the contract call and the
+  signed authorization (`{"params":{"func","auth"}}`). **Channels builds the transaction from its own
+  channel account, and its fund account fee-bumps it and pays.** The passkey signs only the authorization
+  for that exact call (contract, function, arguments, nonce, expiry), so Channels can't change it. Wallet
+  creation's authorization is signed by the kit's public built-in deployer key (see Step 7A).
+  **TESTNET-ONLY backup:** if Channels fails (or there is no key), the old temporary in-browser fee payer
+  (Friendbot test XLM, `tempFeePayer.ts` / `tempRelayer.ts`) sends it instead. It cannot exist on mainnet.
+- **Classic wallets (Freighter/Varial, xBull, LOBSTR) claim:** the user signs the whole transaction (their
+  account is its source); **Channels fee-bumps that user-signed transaction and pays** (`{"params":{"xdr"}}`).
+  Channels' rules, found on testnet (2026-12-15): the transaction may be valid for **at most 60 s** ahead
+  (`TIMEBOUNDS_TOO_FAR` for 300 s and 120 s; 60 s accepted, probe tx
+  [`8ff0cc4d…b747`](https://stellar.expert/explorer/testnet/tx/8ff0cc4dde3e4ca4f835875861345fac5a2dbebeba566ead30ea0b7d6ddeb747),
+  a read-only `get_lifafa(6)` signed by `lifafa-dev`), and its fee must **equal the resource fee** (no
+  inclusion fee: `FEE_MISMATCH` otherwise). So the sponsored claim is built with a 50 s window (network
+  clock) and inclusion fee 0, and the wallet signs it as assembled.
+  **SOW fallback (self-paid):** if there is no key, Channels is down, or it says no (`FEE_LIMIT_EXCEEDED`,
+  `POOL_CAPACITY`, any error), or the approval took too long, that zero-inclusion transaction can't be sent
+  normally. The page first says why ("Lifafa's fee sponsor couldn't send your claim: … Your wallet will ask
+  you to approve once more; this time you pay the small network fee yourself"), then the wallet signs a
+  normal claim, sent through Stellar RPC, and **the user pays their own fee**. Never two signatures without
+  that message.
+- After every claim the page shows "Network fee paid by Lifafa's sponsor." or "You paid the network fee
+  (x XLM)." (or the TESTNET-only backup line), next to the transaction link. `?debug=1` shows
+  `Sponsor: on/off` and who paid the last fee (with the Channels error code, if any). `?sponsor=off` in a
+  claim link turns the sponsor off for that page (for testing the fallbacks).
+
+**Fees measured on testnet** (XLM; inclusion + resource; same fee model on mainnet, network settings can differ):
+
+| Transaction | Fee | Source |
+|---|---|---|
+| New passkey wallet (Channels) | ~**0.032** (0.0317351 = 0.0000200 + 0.0317151) | Step 7A |
+| Passkey claim (Channels) | ~**0.098** (0.0983272 = 0.0000200 + 0.0983072) | Step 7A |
+| Classic-wallet claim, sponsored (Channels) | **0.0064328** (0.0000200 + 0.0064128) | below |
+| Classic-wallet claim, self-paid | **0.0064129** (0.0000100 + 0.0064029) | below |
+
+(A passkey claim costs far more than a classic one because the network also checks the passkey's
+signature inside the wallet contract.)
+
+**Classic-wallet proof** (CLI testnet identities as the "wallet", through the app's real `claimLifafa()`;
+opt-in test `web/src/classicSponsor.testnet.test.ts`). Lifafas `7`, `8`, `9` were made for this by
+`lifafa-dev` (create txs [`64e2c650…156f`](https://stellar.expert/explorer/testnet/tx/64e2c65016882fa989946f5c4587002986f29687a08f1dfc2cb3f4571c74156f),
+[`a0067c16…975e`](https://stellar.expert/explorer/testnet/tx/a0067c166f375bf1971e3805565834c62e49b82a829829a843fe007c69d4975e),
+[`64c516f3…ed2a`](https://stellar.expert/explorer/testnet/tx/64c516f3b5a6455c7fd31554ef0ab81b1c44b1869077a9a6f4a218df4cc5ed2a)).
+
+| Lifafa | Run | Claim tx | Fee paid by | Fee (XLM) |
+|---|---|---|---|---|
+| 9 | **Sponsored** (claimer-1 `GASKQ…LWJE`), one signature | [`461c6bfa3279bac94329a2be100d476fa0cd92327cf5409919f9dd801316572a`](https://stellar.expert/explorer/testnet/tx/461c6bfa3279bac94329a2be100d476fa0cd92327cf5409919f9dd801316572a) | **Channels fund account `GCNJB6…35CN`** (fee bump; inner source = claimer, inner fee 77175 = resource fee only) | 0.0064328 |
+| 8 | **Channels refused** (wrong key on purpose → `HTTP 401`), explained 2nd signature (claimer-2 `GCFOQ…7NZ6`) | [`40f42c71204c0bf4f23a76e6ebe02a34e646039d5ce2db62311f52d4b36556b1`](https://stellar.expert/explorer/testnet/tx/40f42c71204c0bf4f23a76e6ebe02a34e646039d5ce2db62311f52d4b36556b1) | **the claimer** (no fee bump) | 0.0064129 |
+| 8 | First "sponsored" try, before the fee fix: Channels said `FEE_MISMATCH`, fallback worked, claimer paid | [`aed8ba47cb2a0e43225baaa21c8de4611938acf70f2a25ce2d350afb27fb12d9`](https://stellar.expert/explorer/testnet/tx/aed8ba47cb2a0e43225baaa21c8de4611938acf70f2a25ce2d350afb27fb12d9) | the claimer | 0.0064129 |
+| 7 | Earlier code (before the fee fix): `FEE_MISMATCH` → self-paid; and wrong key → self-paid | [`3dfb7fc8…3b23`](https://stellar.expert/explorer/testnet/tx/3dfb7fc8ce82367d3db244865674f2eb919b4da9296d624b3f766618c0b03b23), [`4bb96c73…5e07`](https://stellar.expert/explorer/testnet/tx/4bb96c7362b36d3cef3dbdc288f083f41922e19c9615163e279791fc45e05e07) | the claimers | 0.0064128, 0.0064127 |
+
+All returned `10000000` (1 USDC). **Passkey wallet creation through the app's own code** (opt-in
+`passkeyBrowser.testnet.test.ts`, Chrome virtual authenticator, no claim): wallet
+[`CCYZQE3CBALPOVVZSVZNCOGVDLPMEQZM3G5OLK5HNH3FBXPYUCS24S7D`](https://stellar.expert/explorer/testnet/contract/CCYZQE3CBALPOVVZSVZNCOGVDLPMEQZM3G5OLK5HNH3FBXPYUCS24S7D),
+tx [`4c5bdb7f0eebcedc3638158bec9f2ae8d58d48f128e060e9673e42b9e6cb6797`](https://stellar.expert/explorer/testnet/tx/4c5bdb7f0eebcedc3638158bec9f2ae8d58d48f128e060e9673e42b9e6cb6797),
+fee bump paid by Channels `GCNJB6…35CN` (0.0320070 XLM); no Friendbot used.
+
+Still to do (Rohan, on the deployed app, lifafa `6`): a sponsored classic claim, a self-paid classic claim
+(`?sponsor=off`), and a sponsored passkey claim on a phone from a WhatsApp link with a brand-new wallet.
 
 ### First create from the web app (lifafa id `1`)
 

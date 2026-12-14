@@ -95,6 +95,11 @@ Resolved: wallet `CCHZF…DRKQ` was Rohan's automated browser test (confirmed 20
   "Step 7A"). Client: `web/src/channelsRelayer.ts` (kit 0.11.1's RelayerClient sends no key / no `params`).
   Key: `VITE_CHANNELS_API_KEY` in git-ignored `web/.env.local` only. Live app NOT switched yet (that is 7B).
   Lifafa 6 (5 × 1 USDC, `lifafa-dev`, expires 2026-12-15 20:46:48 UTC): 2 of 5 claimed.
+- Step 7B built (2026-12-15, `web/src/feeSponsor.ts`): passkey create/claim → Channels, TESTNET-ONLY
+  Friendbot backup; classic claim → Channels fee bump of the user-signed tx (Channels needs ≤ 60 s window
+  AND fee = resource fee, so no inclusion fee), else an EXPLAINED 2nd signature, self-paid. `?sponsor=off`
+  turns the sponsor off per page. Proven on testnet with lifafas 7–9 (EVIDENCE.md "Step 7B").
+  `lifafa-dev` has 7 test USDC (moved back from claimer-1/claimer-2: txs 248af2a5…, 38452270…). Waiting: Rohan's phone/browser checks on lifafa 6 (3 shares left).
 Open item (step 5 re-check FAILED on Android): after clearing Chrome site data, a NEW wallet was made instead
 of reopening `CDO5D…NQR77`. Find out which button Rohan tapped ("Claim with fingerprint" always makes a new
 wallet when the browser has no record) and agree a fix with him before changing anything.

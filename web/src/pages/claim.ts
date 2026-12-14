@@ -15,6 +15,7 @@ import { claimView, formatTimeLeft, type ClaimView } from "../claimView";
 import { config } from "../config";
 import { mountDebugLine } from "../debugLine";
 import { formatTime, formatUsdc, shortAddress } from "../format";
+import { feeLine, reportFee, secondSignatureMessage } from "../feeSponsor";
 import {
   claimLifafa,
   contractErrorName,
@@ -256,14 +257,34 @@ function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigin
     }
     button.textContent = "Waiting for your wallet…";
     try {
-      const result = await claimLifafa(lifafaId, wallet.address, walletCard.signer(), () => {
-        button.textContent = "Sending to testnet…";
-      });
+      const result = await claimLifafa(
+        lifafaId,
+        wallet.address,
+        walletCard.signer(),
+        () => {
+          button.textContent = "Sending to testnet…";
+        },
+        undefined, // the page's sponsor (feeSponsor.ts)
+        (why) => {
+          // Never ask for a second signature without saying why.
+          ui.notice.textContent = secondSignatureMessage(why);
+          ui.notice.hidden = false;
+          button.textContent = "Approve once more in your wallet…";
+        },
+      );
+      ui.notice.hidden = true;
       claimedBy = wallet.address;
       ui.action.innerHTML = "";
       ui.line.hidden = true;
       markDone(ui, wallet, `🎉 You got ${formatUsdc(result.amount)} USDC!`, result.txHash);
       ui.done.classList.add("done-big");
+      // Who paid the network fee (sponsor, or the user when the sponsor wasn't available).
+      const note = { paidBy: result.paidBy, feeStroops: result.feeStroops, why: result.why } as const;
+      reportFee(note);
+      const fee = document.createElement("span");
+      fee.className = "fee-line";
+      fee.textContent = feeLine(note);
+      ui.done.append(fee);
       await reloadLifafa(); // updated "X of N left"
       await walletCard?.refresh(); // updated USDC balance
     } catch (e) {

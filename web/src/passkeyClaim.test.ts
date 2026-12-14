@@ -88,6 +88,12 @@ describe("claim with the fingerprint wallet", () => {
     expect(deps.relayer.send).not.toHaveBeenCalled();
   });
 
+  it("says who paid the fee (sponsor, or the TESTNET-only backup)", async () => {
+    const relayer = { send: vi.fn(async () => ({ success: true, hash: HASH })), sendXdr: vi.fn(), lastPaidBy: "testnetBackup" as const, lastWhy: "Channels: POOL_CAPACITY" };
+    const { claim } = setup({ relayer });
+    expect(await claim(2n)).toMatchObject({ ok: true, paidBy: "testnetBackup", why: "Channels: POOL_CAPACITY" });
+  });
+
   it("fingerprint failed very fast (blocked browser): the outcome carries the prompt time", async () => {
     const { signAuthEntry, claim } = setup({ promptMs: () => 30 });
     signAuthEntry.mockRejectedValueOnce(cancelError());
