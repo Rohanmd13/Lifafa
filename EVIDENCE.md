@@ -237,7 +237,15 @@ can't use Face ID or fingerprint. Tap ⋯ → Open in Safari…" with a **Copy l
 available, the same note adds **Open in Chrome** (an `intent://` link to the same page). Real Safari and
 Chrome keep the normal "cancelled" message. Adding `?debug=1` to a claim link shows a line with the
 detection result, `PublicKeyCredential`, platform authenticator, last passkey error and the user agent.
-Still to do: Rohan's `?debug=1` screenshots from Telegram (and WhatsApp) on both phones after the deploy.
+Re-check after deploying `f90687c` (Rohan, 2026-12-15): iPhone Telegram **still** showed "The fingerprint
+step was cancelled… try again" and Face ID never appeared, so the user-agent check alone did not catch
+Telegram's iPhone browser (Open in Safari still worked; every other browser worked). Second fix: on iPhone, a
+`NotAllowedError` that comes back in under 1.5 s (too fast for a Face ID sheet to have appeared) is treated
+as "this app's browser can't use Face ID" (note + Copy link + a small "Try Face ID anyway" link), with no
+user agent needed. Any `NotAllowedError` on a phone now also says "No Face ID or fingerprint prompt
+appeared? Open this page in Safari or Chrome." The `?debug=1` line now starts with the build commit and
+shows how many ms the last passkey call took.
+Still to do: re-check on the iPhone in Telegram after this deploy, with a `?debug=1` screenshot.
 
 ### First create from the web app (lifafa id `1`)
 

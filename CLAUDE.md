@@ -87,8 +87,9 @@ deploy and our Lifafa `claim`. Do one real submission of each first and report b
 Resolved: wallet `CCHZF…DRKQ` was Rohan's automated browser test (confirmed 2026-12-15).
 - Step 6 (2026-12-15): phone checks on lifafa 5 (3 × 1 USDC, `lifafa-dev`, expires 2026-12-15 19:48 UTC) in
   EVIDENCE.md. iPhone Telegram in-app browser blocks passkeys → in-app note + Copy link / Open in Chrome +
-  `?debug=1` line (`web/src/browserCheck.ts`, `web/src/debugLine.ts`). Waiting: Rohan's deploy + `?debug=1`
-  screenshots from Telegram/WhatsApp on both phones.
+  `?debug=1` line (`web/src/browserCheck.ts`, `web/src/debugLine.ts`). The user agent check did NOT catch
+  iPhone Telegram, so a 2nd fix also treats a NotAllowedError under 1.5 s on iPhone as "blocked"
+  (prompt timing in `passkeyWallet.ts`); debug line shows the build commit. Waiting: iPhone Telegram re-check.
 Open item (step 5 re-check FAILED on Android): after clearing Chrome site data, a NEW wallet was made instead
 of reopening `CDO5D…NQR77`. Find out which button Rohan tapped ("Claim with fingerprint" always makes a new
 wallet when the browser has no record) and agree a fix with him before changing anything.

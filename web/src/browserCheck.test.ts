@@ -4,7 +4,9 @@ import {
   debugEnabled,
   debugLine,
   detectBrowser,
-  isInAppBlock,
+  classifyPasskeyFailure,
+  FAST_FAIL_MS,
+  NO_PROMPT_HINT,
   openElsewhereMessage,
   passkeysBlockedHere,
 } from "./browserCheck";
@@ -63,7 +65,7 @@ describe("detectBrowser", () => {
   });
 });
 
-describe("passkeysBlockedHere / isInAppBlock", () => {
+describe("passkeysBlockedHere", () => {
   it("blocks only iPhone in-app browsers", () => {
     expect(passkeysBlockedHere(detectBrowser(UA.iosTelegramBare))).toBe(true);
     expect(passkeysBlockedHere(detectBrowser(UA.iosSafari))).toBe(false);
@@ -71,37 +73,63 @@ describe("passkeysBlockedHere / isInAppBlock", () => {
     // Android Telegram worked in the phone check, so fingerprint stays on there.
     expect(passkeysBlockedHere(detectBrowser(UA.androidTelegram))).toBe(false);
   });
+});
 
-  it("NotAllowedError in an iPhone app browser is a block, not a cancel", () => {
-    expect(isInAppBlock("NotAllowedError", detectBrowser(UA.iosTelegramBare))).toBe(true);
+describe("classifyPasskeyFailure", () => {
+  const safari = detectBrowser(UA.iosSafari); // Telegram's iPhone browser may look exactly like this
+  const N = "NotAllowedError";
+
+  it("iPhone: a NotAllowedError faster than 1.5 s is a blocked browser, even if it looks like Safari", () => {
+    expect(classifyPasskeyFailure(N, 40, safari)).toBe("blocked");
+    expect(classifyPasskeyFailure(N, FAST_FAIL_MS - 1, safari)).toBe("blocked");
   });
 
-  it("a real cancel in Safari, Chrome or Android Telegram stays a cancel", () => {
-    expect(isInAppBlock("NotAllowedError", detectBrowser(UA.iosSafari))).toBe(false);
-    expect(isInAppBlock("NotAllowedError", detectBrowser(UA.iosChrome))).toBe(false);
-    expect(isInAppBlock("NotAllowedError", detectBrowser(UA.androidChrome))).toBe(false);
-    expect(isInAppBlock("NotAllowedError", detectBrowser(UA.androidTelegram))).toBe(false);
+  it("iPhone: a slower NotAllowedError may be a real cancel: cancel message + hint", () => {
+    expect(classifyPasskeyFailure(N, FAST_FAIL_MS, safari)).toBe("phoneCancel");
+    expect(classifyPasskeyFailure(N, 6000, safari)).toBe("phoneCancel");
+    expect(classifyPasskeyFailure(N, undefined, safari)).toBe("phoneCancel");
   });
 
-  it("other errors are not a block", () => {
-    expect(isInAppBlock(undefined, detectBrowser(UA.iosTelegramBare))).toBe(false);
-    expect(isInAppBlock("TypeError", detectBrowser(UA.iosTelegramBare))).toBe(false);
+  it("iPhone in-app by user agent: blocked whatever the time", () => {
+    expect(classifyPasskeyFailure(N, 9000, detectBrowser(UA.iosTelegramBare))).toBe("blocked");
+  });
+
+  it("Android: never blocked by time (fast cancels are normal there), but always gets the hint", () => {
+    expect(classifyPasskeyFailure(N, 40, detectBrowser(UA.androidChrome))).toBe("phoneCancel");
+    expect(classifyPasskeyFailure(N, 40, detectBrowser(UA.androidTelegram))).toBe("phoneCancel");
+  });
+
+  it("laptop, or any other error: the normal message", () => {
+    expect(classifyPasskeyFailure(N, 40, detectBrowser(UA.windowsChrome))).toBe("other");
+    expect(classifyPasskeyFailure("TypeError", 40, safari)).toBe("other");
+    expect(classifyPasskeyFailure(undefined, 40, safari)).toBe("other");
+  });
+
+  it("the phone hint never says only 'try again'", () => {
+    expect(NO_PROMPT_HINT).toBe("No Face ID or fingerprint prompt appeared? Open this page in Safari or Chrome.");
   });
 });
 
 describe("openElsewhereMessage", () => {
   it("names the app and Safari on iPhone", () => {
     expect(openElsewhereMessage(detectBrowser(UA.iosTelegramNamed))).toBe(
-      "Telegram's browser can't use Face ID or fingerprint. Tap ⋯ → Open in Safari, or copy the link and open it in Safari.",
+      "Telegram's browser can't use Face ID. Tap ⋯ → Open in Safari, or copy the link.",
     );
-    expect(openElsewhereMessage(detectBrowser(UA.iosTelegramBare))).toMatch(/^This app's browser can't use Face ID/);
+    expect(openElsewhereMessage(detectBrowser(UA.iosTelegramBare))).toBe(
+      "This app's browser can't use Face ID. Tap ⋯ → Open in Safari, or copy the link.",
+    );
+  });
+
+  it("found by a too-fast failure (user agent looks like Safari): still 'This app's browser'", () => {
+    expect(openElsewhereMessage(detectBrowser(UA.iosSafari), true)).toBe(
+      "This app's browser can't use Face ID. Tap ⋯ → Open in Safari, or copy the link.",
+    );
   });
 
   it("points to Chrome on Android", () => {
     expect(openElsewhereMessage(detectBrowser(UA.androidTelegram))).toMatch(/^Telegram's browser .*Open in Chrome/);
   });
 });
-
 describe("chromeIntentUrl", () => {
   it("opens the same lifafa page in Chrome, with a normal-link fallback", () => {
     expect(chromeIntentUrl("https://lifafa-orcin.vercel.app/l/5")).toBe(
@@ -133,12 +161,14 @@ describe("debug line", () => {
       publicKeyCredential: true,
       platformAuthenticator: true,
       lastErrorName: "NotAllowedError",
+      lastPromptMs: 41.6,
+      commit: "f90687c",
     });
     expect(line).toBe(
-      "Detected: ios in-app · PublicKeyCredential: yes · Platform authenticator: yes · " +
-        `Last passkey error: NotAllowedError · User agent: ${UA.iosTelegramBare}`,
+      "Build: f90687c · Detected: ios in-app · PublicKeyCredential: yes · Platform authenticator: yes · " +
+        `Last passkey error: NotAllowedError after 42 ms · User agent: ${UA.iosTelegramBare}`,
     );
-    expect(debugLine({ ua: "x", info: detectBrowser("x"), publicKeyCredential: false })).toContain(
+    expect(debugLine({ ua: "x", info: detectBrowser("x"), publicKeyCredential: false, commit: "unknown" })).toContain(
       "Detected: other browser · PublicKeyCredential: no · Platform authenticator: unknown · Last passkey error: none",
     );
   });

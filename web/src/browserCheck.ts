@@ -39,23 +39,49 @@ export function passkeysBlockedHere(info: BrowserInfo): boolean {
   return info.os === "ios" && info.inApp;
 }
 
-/** A passkey error that means "this browser can't do it", not "the person cancelled". */
-export function isInAppBlock(errorName: string | undefined, info: BrowserInfo): boolean {
-  return errorName === "NotAllowedError" && passkeysBlockedHere(info);
+/** A NotAllowedError faster than this on iPhone means no Face ID sheet could have appeared. */
+export const FAST_FAIL_MS = 1500;
+
+/** Added to every "cancelled" message on a phone, so it never says only "try again". */
+export const NO_PROMPT_HINT = "No Face ID or fingerprint prompt appeared? Open this page in Safari or Chrome.";
+
+/**
+ * What a failed passkey call means:
+ * - "blocked": this browser can't use passkeys (iPhone in-app browser by user agent, or on iPhone a
+ *   NotAllowedError in under FAST_FAIL_MS: too fast for anyone to have seen Face ID and cancelled).
+ * - "phoneCancel": a NotAllowedError on a phone that may be a real cancel: show the cancel message
+ *   plus NO_PROMPT_HINT.
+ * - "other": anything else; the normal message.
+ * Works without the user agent naming the app (Telegram's iPhone browser may look like Safari).
+ */
+export type FailureKind = "blocked" | "phoneCancel" | "other";
+
+export function classifyPasskeyFailure(
+  errorName: string | undefined,
+  promptMs: number | undefined,
+  info: BrowserInfo,
+): FailureKind {
+  if (errorName !== "NotAllowedError") return "other";
+  if (passkeysBlockedHere(info)) return "blocked";
+  if (info.os === "ios" && promptMs !== undefined && promptMs < FAST_FAIL_MS) return "blocked";
+  if (info.os === "ios" || info.os === "android") return "phoneCancel";
+  return "other";
 }
 
-/** What to tell someone whose browser can't use passkeys. */
-export function openElsewhereMessage(info: BrowserInfo): string {
-  const where = info.appName ? `${info.appName}'s browser` : info.inApp ? "This app's browser" : "This browser";
+/**
+ * What to tell someone whose browser can't use passkeys. `inAppBrowser`: we know (from the user
+ * agent or a too-fast failure) that this is an app's built-in browser.
+ */
+export function openElsewhereMessage(info: BrowserInfo, inAppBrowser = info.inApp): string {
+  const where = info.appName ? `${info.appName}'s browser` : inAppBrowser ? "This app's browser" : "This browser";
   if (info.os === "ios") {
-    return `${where} can't use Face ID or fingerprint. Tap ⋯ → Open in Safari, or copy the link and open it in Safari.`;
+    return `${where} can't use Face ID. Tap ⋯ → Open in Safari, or copy the link.`;
   }
   if (info.os === "android") {
     return `${where} can't use fingerprint wallets. Tap "Open in Chrome" (or ⋮ → Open in Chrome), or copy the link.`;
   }
   return `${where} can't use fingerprint wallets. Copy the link and open it in Chrome or Safari.`;
 }
-
 /**
  * Android link that opens the same page in Chrome. If Chrome isn't installed, Android opens the
  * normal link instead (browser_fallback_url). Keeps the path and query (so the lifafa ID stays).
@@ -82,6 +108,10 @@ export interface DebugFacts {
   /** isUserVerifyingPlatformAuthenticatorAvailable(): undefined while unknown or not supported. */
   platformAuthenticator?: boolean;
   lastErrorName?: string;
+  /** How long the last passkey call took, in ms. */
+  lastPromptMs?: number;
+  /** The commit this build was made from. */
+  commit: string;
 }
 
 /** The ?debug=1 line, one fact per part, for a screenshot. */
@@ -89,10 +119,11 @@ export function debugLine(f: DebugFacts): string {
   const yesNo = (v: boolean | undefined) => (v === undefined ? "unknown" : v ? "yes" : "no");
   const detected = `${f.info.os}${f.info.inApp ? ` in-app${f.info.appName ? ` (${f.info.appName})` : ""}` : " browser"}`;
   return [
+    `Build: ${f.commit}`,
     `Detected: ${detected}`,
     `PublicKeyCredential: ${yesNo(f.publicKeyCredential)}`,
     `Platform authenticator: ${yesNo(f.platformAuthenticator)}`,
-    `Last passkey error: ${f.lastErrorName || "none"}`,
+    `Last passkey error: ${f.lastErrorName || "none"}${f.lastPromptMs !== undefined ? ` after ${Math.round(f.lastPromptMs)} ms` : ""}`,
     `User agent: ${f.ua}`,
   ].join(" · ");
 }

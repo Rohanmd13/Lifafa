@@ -40,7 +40,7 @@ export type PasskeyProblem =
 
 export type PasskeyOutcome =
   | { ok: true; wallet: PasskeyWallet }
-  | { ok: false; problem: PasskeyProblem; message: string; contractId?: string; errorName?: string };
+  | { ok: false; problem: PasskeyProblem; message: string; contractId?: string; errorName?: string; promptMs?: number };
 
 /** Simple words for each problem. */
 export const PASSKEY_MESSAGES: Record<PasskeyProblem, string> = {
@@ -71,6 +71,34 @@ export interface PasskeyDeps {
   supported: () => boolean;
   /** Starts getting test XLM for the fee payer (runs while the fingerprint prompt is open). */
   prefund: () => Promise<unknown>;
+  /** How long the last passkey prompt took (default: the real timer above). */
+  promptMs?: () => number | undefined;
+}
+
+// ---------- How long the last fingerprint / Face ID call took ----------
+// Phone check (step 6): in Telegram's browser on iPhone, the call fails with NotAllowedError almost
+// at once, because iOS never shows the Face ID sheet. A real cancel takes longer (the person has to
+// see the sheet and tap Cancel). browserCheck.ts uses this time to tell the two apart.
+let lastPromptMs: number | undefined;
+
+/** Milliseconds the last passkey call took (undefined if none ran since the last reset). */
+export function lastPromptDuration(): number | undefined {
+  return lastPromptMs;
+}
+
+/** Forget the last time; call before a new attempt, so an old time is never reused. */
+export function resetPromptTiming(): void {
+  lastPromptMs = undefined;
+}
+
+/** Runs one browser passkey call and remembers how long it took (success or failure). */
+export async function timedPrompt<T>(call: () => Promise<T>, now: () => number = () => performance.now()): Promise<T> {
+  const start = now();
+  try {
+    return await call();
+  } finally {
+    lastPromptMs = now() - start;
+  }
 }
 
 /** True when this browser can make and use passkeys at all. */
@@ -92,11 +120,11 @@ export function makePasskeyKit(overrides: Partial<SmartAccountConfig> = {}): Sma
     ...overrides,
     storage,
     webAuthn: {
-      startRegistration: browserWebAuthn.startRegistration,
+      startRegistration: (options) => timedPrompt(() => browserWebAuthn.startRegistration(options)),
       // Right after the fingerprint: if this browser doesn't know that passkey's wallet, find it
       // from public chain data (step 5: reconnect after browser data was cleared).
       startAuthentication: async (options) => {
-        const response = await browserWebAuthn.startAuthentication(options);
+        const response = await timedPrompt(() => browserWebAuthn.startAuthentication(options));
         if (kit) await addRecoveryHint(storage, response.id, kit.deployerPublicKey);
         return response;
       },
@@ -153,6 +181,13 @@ function fail(problem: PasskeyProblem, contractId?: string, errName?: string): P
 }
 
 export function createPasskeyWallets(deps: PasskeyDeps) {
+  const promptMs = deps.promptMs ?? lastPromptDuration;
+  /** Adds how long the passkey prompt took (when one ran), for the in-app browser check. */
+  const timed = (out: PasskeyOutcome): PasskeyOutcome => {
+    const ms = promptMs();
+    return !out.ok && ms !== undefined ? { ...out, promptMs: ms } : out;
+  };
+
   /** Silent: the wallet this browser used last (no prompt). Null if none. */
   async function restore(): Promise<PasskeyWallet | null> {
     if (!deps.supported()) return null;
@@ -168,6 +203,7 @@ export function createPasskeyWallets(deps: PasskeyDeps) {
   /** "Claim with fingerprint": make a passkey and its wallet (or finish/reuse this browser's one). */
   async function create(): Promise<PasskeyOutcome> {
     if (!deps.supported()) return fail("unsupported");
+    resetPromptTiming();
     // Get test XLM in parallel with the fingerprint prompt. The prompt must start right away,
     // inside the tap (iPhones refuse a prompt that comes after a slow network call).
     const funding = deps.prefund().then(
@@ -203,13 +239,14 @@ export function createPasskeyWallets(deps: PasskeyDeps) {
       console.warn("passkey create:", err);
       if ((await funding) instanceof FeePayerError) return fail("funding");
       const { problem } = passkeyProblem(err);
-      return fail(problem === "unknown" || problem === "notFound" ? "deploy" : problem, undefined, webAuthnErrorName(err));
+      return timed(fail(problem === "unknown" || problem === "notFound" ? "deploy" : problem, undefined, webAuthnErrorName(err)));
     }
   }
 
   /** "Use my fingerprint wallet": open the wallet made earlier (asks for the fingerprint if needed). */
   async function reconnect(): Promise<PasskeyOutcome> {
     if (!deps.supported()) return fail("unsupported");
+    resetPromptTiming();
     try {
       const r = await deps.kit().connectWallet({ prompt: true });
       if (r) return { ok: true, wallet: { contractId: r.contractId, credentialId: r.credentialId } };
@@ -217,7 +254,7 @@ export function createPasskeyWallets(deps: PasskeyDeps) {
     } catch (err) {
       console.warn("passkey reconnect:", err);
       const { problem, contractId } = passkeyProblem(err);
-      return fail(problem, contractId, webAuthnErrorName(err));
+      return timed(fail(problem, contractId, webAuthnErrorName(err)));
     }
   }
 

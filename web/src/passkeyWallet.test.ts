@@ -5,6 +5,9 @@ import {
   createPasskeyWallets,
   PASSKEY_MESSAGES,
   passkeyProblem,
+  timedPrompt,
+  lastPromptDuration,
+  resetPromptTiming,
   webAuthnErrorName,
   type PasskeyDeps,
   type PasskeyKit,
@@ -184,5 +187,42 @@ describe("webAuthnErrorName (for the in-app browser check and ?debug=1)", () => 
     expect(webAuthnErrorName(Object.assign(new Error("kit failed"), { cause: cancelError() }))).toBe("NotAllowedError");
     expect(webAuthnErrorName(new TypeError("Failed to fetch"))).toBe("TypeError");
     expect(webAuthnErrorName(new Error("plain"))).toBeUndefined();
+  });
+});
+describe("prompt timing (tells a blocked Face ID from a real cancel)", () => {
+  it("timedPrompt remembers how long the call took, also when it fails", async () => {
+    let t = 1000;
+    const now = () => t;
+    resetPromptTiming();
+    expect(lastPromptDuration()).toBeUndefined();
+    await expect(
+      timedPrompt(async () => {
+        t += 40;
+        throw cancelError();
+      }, now),
+    ).rejects.toThrow();
+    expect(lastPromptDuration()).toBe(40);
+    await timedPrompt(async () => {
+      t += 5000;
+    }, now);
+    expect(lastPromptDuration()).toBe(5000);
+  });
+
+  it("a failed create / reconnect carries the prompt time", async () => {
+    const kit = fakeKit();
+    kit.createWallet.mockRejectedValueOnce(cancelError());
+    const out = await setup(kit, { promptMs: () => 35 }).wallets.create();
+    expect(out).toMatchObject({ ok: false, problem: "cancelled", errorName: "NotAllowedError", promptMs: 35 });
+
+    const kit2 = fakeKit();
+    kit2.connectWallet.mockRejectedValueOnce(cancelError());
+    expect(await setup(kit2, { promptMs: () => 4200 }).wallets.reconnect()).toMatchObject({ promptMs: 4200 });
+  });
+
+  it("no prompt ran: no time", async () => {
+    const kit = fakeKit();
+    kit.createWallet.mockRejectedValueOnce(cancelError());
+    const out = await setup(kit, { promptMs: () => undefined }).wallets.create();
+    expect(out).not.toHaveProperty("promptMs");
   });
 });

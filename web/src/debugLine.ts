@@ -5,6 +5,7 @@ import { debugEnabled, debugLine, detectBrowser } from "./browserCheck";
 
 let line: HTMLElement | undefined;
 let lastErrorName: string | undefined;
+let lastPromptMs: number | undefined;
 let platformAuthenticator: boolean | undefined;
 
 type Pkc = { isUserVerifyingPlatformAuthenticatorAvailable?: () => Promise<boolean> };
@@ -19,6 +20,8 @@ function draw(): void {
     publicKeyCredential: typeof pkc() === "function",
     platformAuthenticator,
     lastErrorName,
+    lastPromptMs,
+    commit: typeof __BUILD_COMMIT__ === "string" ? __BUILD_COMMIT__ : "unknown",
   });
 }
 
@@ -38,9 +41,10 @@ export function mountDebugLine(parent: HTMLElement): void {
     .catch(() => undefined);
 }
 
-/** Remember the last passkey error name (e.g. NotAllowedError) and show it on the line. */
-export function noteDebugError(name: string | undefined): void {
+/** Remember the last passkey error name (e.g. NotAllowedError) and how long the prompt took. */
+export function noteDebugError(name: string | undefined, promptMs?: number): void {
   if (!name) return;
   lastErrorName = name;
+  lastPromptMs = promptMs;
   draw();
 }

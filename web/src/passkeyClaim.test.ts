@@ -88,6 +88,12 @@ describe("claim with the fingerprint wallet", () => {
     expect(deps.relayer.send).not.toHaveBeenCalled();
   });
 
+  it("fingerprint failed very fast (blocked browser): the outcome carries the prompt time", async () => {
+    const { signAuthEntry, claim } = setup({ promptMs: () => 30 });
+    signAuthEntry.mockRejectedValueOnce(cancelError());
+    expect(await claim(2n)).toMatchObject({ ok: false, problem: "cancelled", errorName: "NotAllowedError", promptMs: 30 });
+  });
+
   it("fee payer failure (Friendbot down): 'couldn't get free test XLM'", async () => {
     const { claim } = setup({
       prefund: async () => Promise.reject(new FeePayerError(FUNDING_FAILED_MESSAGE)),

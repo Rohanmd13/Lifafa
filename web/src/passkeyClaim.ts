@@ -11,7 +11,7 @@
 
 import { Address, xdr } from "lifafa";
 import { claimedAmount, contractErrorName, prepareClaimCall, type ClaimCall } from "./lifafa";
-import { getPasskeyKit, passkeyProblem, webAuthnErrorName } from "./passkeyWallet";
+import { getPasskeyKit, lastPromptDuration, passkeyProblem, resetPromptTiming, webAuthnErrorName } from "./passkeyWallet";
 import { FeePayerError, FUNDING_FAILED_MESSAGE, getFeePayerAddress } from "./tempFeePayer";
 import { createTempRelayer, type KitRelayer } from "./tempRelayer";
 import { getUsdcBalance } from "./usdc";
@@ -27,7 +27,7 @@ export type ClaimProblem =
 
 export type PasskeyClaimOutcome =
   | { ok: true; amount: bigint; txHash: string; balance?: bigint }
-  | { ok: false; problem: ClaimProblem; message: string; errorName?: string };
+  | { ok: false; problem: ClaimProblem; message: string; errorName?: string; promptMs?: number };
 
 export const CLAIM_MESSAGES: Record<ClaimProblem, string> = {
   alreadyClaimed: "This wallet already claimed its share of this lifafa. Nothing was sent.",
@@ -51,6 +51,8 @@ export interface PasskeyClaimDeps {
   prefund: () => Promise<unknown>;
   claimedAmount: (txHash: string) => Promise<bigint>;
   balanceOf: (address: string) => Promise<bigint>;
+  /** How long the last passkey prompt took (default: the real timer in passkeyWallet.ts). */
+  promptMs?: () => number | undefined;
 }
 
 /** Contract refusals (from a dry run) → a problem. Undefined when it was not the contract. */
@@ -99,6 +101,7 @@ export function createPasskeyClaimer(deps: PasskeyClaimDeps) {
 
     // 2. Fingerprint signs the wallet's approval.
     let signedAuth: string[];
+    resetPromptTiming();
     try {
       const kit = deps.kit();
       signedAuth = [];
@@ -110,7 +113,8 @@ export function createPasskeyClaimer(deps: PasskeyClaimDeps) {
       const { problem } = passkeyProblem(err);
       const out = fail(problem === "cancelled" ? "cancelled" : problem === "network" ? "network" : "rejected");
       const name = webAuthnErrorName(err);
-      return name && !out.ok ? { ...out, errorName: name } : out;
+      const ms = (deps.promptMs ?? lastPromptDuration)();
+      return out.ok ? out : { ...out, ...(name ? { errorName: name } : {}), ...(ms !== undefined ? { promptMs: ms } : {}) };
     }
 
     // 3. Fee payer pays; sent to testnet.
