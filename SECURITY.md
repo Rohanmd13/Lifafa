@@ -23,6 +23,28 @@ fingerprint or face. Anyone who asks for a secret key or recovery phrase is tryi
 - **Data:** no server, no database, no names or phone numbers. The browser keeps which wallet you use and, until a
   new lifafa is confirmed, its transaction hash, total and cover.
 
+## Outside hosts
+
+Everything the app contacts, and the rule in `web/vercel.json` (Content-Security-Policy) that allows it. Anything
+else is blocked by the browser.
+
+| Host | Used for | Allowed by |
+|---|---|---|
+| `soroban-testnet.stellar.org` | Stellar RPC: read, dry-run, send | `connect-src` |
+| `horizon-testnet.stellar.org` | Finding a fingerprint wallet again from its passkey | `connect-src` |
+| `friendbot.stellar.org` | Free test XLM | `connect-src` |
+| `channels.openzeppelin.com` | Fee sponsor (testnet) | `connect-src` |
+| `stellar.creit.tech` | Wallet icons in "Connect wallet" (pictures only) | `img-src` |
+| `wallet.xbull.app` | xBull web wallet, in its own window | Not needed: a separate window has its own rules |
+
+Freighter/Varial and LOBSTR are browser extensions and contact no host from our page. Links to `stellar.expert`,
+`xbull.app`, `varialwallet.com`, `lobstr.co` and `stellarwalletskit.dev` only open when tapped. Fonts come from our
+own site: Google Fonts is not used. The libraries also contain addresses the app never calls (Mercury's indexer,
+Stellar's Mainnet Horizon); these are blocked.
+
+Passkeys: `Permissions-Policy` allows `publickey-credentials-get` and `publickey-credentials-create` for our own
+address, which on the live site is `lifafa-orcin.vercel.app`.
+
 ## Known limits
 
 - **Anyone with the link can claim.** "One share per wallet" is not "one share per person": one person can use

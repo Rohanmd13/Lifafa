@@ -55,6 +55,11 @@ describe("security headers", () => {
     expect(csp["connect-src"]).toEqual(["'self'", ...needed, "https://channels.openzeppelin.com"]);
   });
 
+  it("pictures and fonts: our own, plus the wallet icons in the Connect wallet window", () => {
+    expect(csp["img-src"]).toEqual(["'self'", "data:", "https://stellar.creit.tech"]);
+    expect(csp["font-src"]).toEqual(["'self'", "data:"]);
+  });
+
   it("passkeys stay allowed for our own pages", () => {
     expect(all["Permissions-Policy"]).toContain("publickey-credentials-get=(self)");
     expect(all["Permissions-Policy"]).toContain("publickey-credentials-create=(self)");

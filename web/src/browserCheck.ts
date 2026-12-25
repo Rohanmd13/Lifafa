@@ -6,6 +6,8 @@
 // "cancelled, try again". Real Safari and Chrome keep the normal "cancelled" message.
 // Everything here only reads the user agent text; nothing is sent anywhere.
 
+import { greetingFromHash, greetingHash } from "./greeting";
+
 export type PhoneOs = "ios" | "android" | "other";
 
 export interface BrowserInfo {
@@ -84,13 +86,16 @@ export function openElsewhereMessage(info: BrowserInfo, inAppBrowser = info.inAp
 }
 /**
  * Android link that opens the same page in Chrome. If Chrome isn't installed, Android opens the
- * normal link instead (browser_fallback_url). Keeps the path and query (so the lifafa ID stays).
+ * normal link instead (browser_fallback_url). Keeps the path, the query and the greeting ("#g=…").
+ * Android reads its options after the LAST "#", so a "#" before them is fine. The greeting is cleaned and
+ * re-encoded first (no raw "#" or ";"), so an edited link can't add its own options here.
  */
 export function chromeIntentUrl(href: string): string {
   const u = new URL(href);
-  const fallback = `${u.origin}${u.pathname}${u.search}`;
+  const page = `${u.pathname}${u.search}${greetingHash(greetingFromHash(u.hash))}`;
+  const fallback = `${u.origin}${page}`;
   return (
-    `intent://${u.host}${u.pathname}${u.search}` +
+    `intent://${u.host}${page}` +
     `#Intent;scheme=${u.protocol.replace(":", "")};package=com.android.chrome;` +
     `S.browser_fallback_url=${encodeURIComponent(fallback)};end`
   );
