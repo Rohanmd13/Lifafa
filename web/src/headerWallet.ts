@@ -11,6 +11,8 @@ export function wireHeaderWallet(box: HTMLElement, address?: string): void {
   if (!card) {
     link.addEventListener("click", (e) => {
       e.preventDefault();
+      const option = card?.closest<HTMLElement>("#wallet-option"); // folded away on the claim page
+      if (option) option.hidden = false;
       card?.scrollIntoView({ block: "center" });
       card?.querySelector<HTMLButtonElement>('[data-f="connect"]')?.click();
     });

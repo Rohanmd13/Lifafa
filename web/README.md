@@ -74,7 +74,8 @@ npm run brand
 ```
 
 Colours live in CSS variables at the top of `src/style.css`.
-Fonts: Rozha One and Mukta (SIL Open Font License), served from our own site.
+Font: Plus Jakarta Sans (SIL Open Font License), served from our own site. Merienda is only in the logo, as paths.
+The approved look is `design/lifafa-modern-design.html` (open it in a browser).
 
 ## Link previews (WhatsApp, Telegram)
 

@@ -25,8 +25,7 @@
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "^2.8.0",
-    "@fontsource/mukta": "6.0.0",
-    "@fontsource/rozha-one": "6.0.0",
+    "@fontsource-variable/plus-jakarta-sans": "6.0.0",
     "@simplewebauthn/browser": "13.3.0",
     "@stellar/freighter-api": "6.0.0",
     "@vercel/analytics": "2.0.1",

@@ -33,7 +33,7 @@ describe("covers", () => {
     const all = COVERS.map((c) => coverArt(c.id));
     expect(new Set(all).size).toBe(COVERS.length);
     for (const svg of all) {
-      expect(svg).toMatch(/^<svg [^>]*viewBox="0 0 400 210"/);
+      expect(svg).toMatch(/^<svg [^>]*viewBox="0 0 380 270"/);
       expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', "")).not.toMatch(
         /<image|<use|<script|<style|<foreignObject|style=|href|url\(|https?:|\sid=|\son\w+=/i,
       );

@@ -1,5 +1,5 @@
-// The front of a lifafa: the festival cover with the greeting on a ribbon across it.
-// Used by the claim page, the create page's preview and the "ready to share" card.
+// The front of a lifafa: the festival cover with the greeting under it.
+// Used by the create page: its preview, the summary and the "ready to share" card.
 import { coverArt } from "./coverArt";
 import { coverById, type CoverId } from "./covers";
 import { cleanGreeting } from "./greeting";

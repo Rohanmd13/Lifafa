@@ -17,16 +17,16 @@ const svg = (name) => data(`public/brand/${name}.svg`, "image/svg+xml");
 const [icon, logo, onMaroon] = ["favicon", "logo", "logo-on-maroon"].map(svg);
 // Phones and X cut their own corners, so those pictures use the icon with square corners.
 const square = `data:image/svg+xml;base64,${Buffer.from(text("public/brand/favicon.svg").replace(/ rx="\d+"/, "")).toString("base64")}`;
-const font = data("node_modules/@fontsource/rozha-one/files/rozha-one-latin-400-normal.woff2", "font/woff2");
+const font = data("node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2", "font/woff2");
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
   const page = await browser.newPage();
   const shoot = async (file, width, height, body) => {
     await page.setViewportSize({ width, height });
-    await page.setContent(`<style>@font-face{font-family:R;src:url(${font})}*{margin:0;box-sizing:border-box}body{width:${width}px;height:${height}px;overflow:hidden;position:relative}img,svg{display:block}</style>${body}`);
+    await page.setContent(`<style>@font-face{font-family:J;font-weight:200 800;src:url(${font})}*{margin:0;box-sizing:border-box}body{width:${width}px;height:${height}px;overflow:hidden;position:relative}img,svg{display:block}</style>${body}`);
     await page.evaluate(async () => {
-      await document.fonts.load("60px R");
+      await document.fonts.load("800 60px J");
       await Promise.all([...document.images].map((i) => i.decode()));
     });
     await page.screenshot({ path: web(file), omitBackground: true });
@@ -37,17 +37,19 @@ try {
   for (const [name, s] of [["apple-touch-icon", 180], ["icon-192", 192], ["icon-512", 512], ["x-profile", 400]]) {
     await shoot(`public/brand/${name}.png`, s, s, full(square));
   }
-  const half = (id, side) => `<div style="position:absolute;top:0;${side}:0;width:420px;height:500px;overflow:hidden"><div style="position:absolute;top:0;${side}:-266px;width:953px">${coverArt(id)}</div></div>`;
-  await shoot("public/brand/x-banner.png", 1500, 500, `<body style="background:#7a1f2b">${half("diwali", "left")}${half("rakhi", "right")}
-    <div style="position:absolute;inset:0 420px;background:#7a1f2b;border:solid #f5a623;border-width:0 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px">
-    <img src="${onMaroon}" style="height:130px"><p style="font:36px/1.2 R;color:#fbf3e4;text-align:center">One link. A share for everyone.</p></div>`);
+  const text800 = "font:800 60px/1.05 J;letter-spacing:-.04em;word-spacing:.08em";
+  const tile = (id, css) => `<div style="position:absolute;width:380px;height:270px;border-radius:32px;overflow:hidden;box-shadow:0 22px 50px #1b0d1066;${css}">${coverArt(id)}</div>`;
+  await shoot("public/brand/x-banner.png", 1500, 500, `<body style="background:#7a1f2b">
+    <svg viewBox="0 0 1500 500" style="position:absolute;inset:0"><path d="M0 0H1500L750 290Z" fill="#912A38"/><path d="M0 500L750 290L1500 500Z" fill="#6A1924"/></svg>
+    ${tile("rakhi", "right:-60px;top:-70px;transform:rotate(8deg)")}${tile("holi", "right:-90px;bottom:-60px;transform:rotate(-7deg)")}${tile("diwali", "right:240px;top:120px;transform:rotate(-4deg)")}
+    <div style="position:absolute;left:330px;top:120px;width:520px"><img src="${onMaroon}" style="height:96px"><p style="${text800};color:#fff;margin-top:36px">One link. A share for everyone.</p></div>`);
   for (const c of COVERS) {
-    await shoot(`public/og/${c.id}.png`, 1200, 630, `
-      <style>.cover-art{width:1200px;height:630px}
-      .strip{position:absolute;left:0;right:0;bottom:0;height:118px;background:#fbf3e4;border-top:8px solid #f5a623;display:flex;align-items:center;justify-content:space-between;padding:0 48px}
-      .strip p{font:50px/1 R;color:#7a1f2b}.strip img{height:72px}</style>
-      ${coverArt(c.id)}<div class="strip"><p></p><img src="${logo}"></div>
-      <script>document.querySelector(".strip p").textContent=${JSON.stringify(c.greeting)}</script>`);
+    await shoot(`public/og/${c.id}.png`, 1200, 630, `<body style="background:#fff">
+      <style>.cover-art{width:100%;height:100%}</style>
+      <img src="${logo}" style="position:absolute;left:56px;top:60px;height:76px">
+      <p style="position:absolute;left:56px;bottom:60px;width:430px;${text800};color:#1b0d10;text-wrap:balance"></p>
+      <div style="position:absolute;right:36px;top:36px;width:640px;height:558px;border-radius:48px;overflow:hidden">${coverArt(c.id)}</div>
+      <script>document.querySelector("p").textContent=${JSON.stringify(c.greeting)}</script>`);
   }
 } finally {
   await browser.close();

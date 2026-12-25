@@ -26,9 +26,10 @@ import {
   type ClaimResult,
   type Lifafa,
 } from "../lifafa";
+import { shareBar } from "../shareBar";
+import { successPanel } from "../success";
 import { setBusy, skeleton } from "../loading";
 import { showPending } from "../pendingTx";
-import { celebration } from "../scenes";
 import { TxNotConfirmedError } from "../sendTx";
 import { showFriendbotButton, showTrustlineButton, type SetupContext } from "../setupButtons";
 import { mountTakeBackCard } from "../takeBackCard";
@@ -70,11 +71,10 @@ async function load(root: HTMLElement, lifafaId: bigint): Promise<void> {
     if (view.kind === "expired" && !takeBackMounted) {
       takeBackMounted = true;
       takeBackSection.hidden = false;
-      mountTakeBackCard(takeBackSection, { lifafaId, sender: lifafa.sender, onChanged: () => reloadLifafa() });
+      mountTakeBackCard(takeBackSection, { lifafaId, sender: lifafa.sender, onChanged: () => reloadLifafa(), onDone: (panel) => showSuccess(root, panel) });
     }
-    // After a claim the section stays visible (with the 🎉 line), even if that was the last share.
-    claimSection.hidden = !open && !claimedBy;
-    if (open) startClaimer(claimSection, lifafaId, lifafa.sender, lifafa.amount_per_share);
+    claimSection.hidden = !open;
+    if (open) startClaimer(root, claimSection, lifafaId, lifafa.sender, lifafa.amount_per_share);
   };
   onDraw(draw(card, lifafaId, lifafa));
 
@@ -95,6 +95,17 @@ async function load(root: HTMLElement, lifafaId: bigint): Promise<void> {
   refresher = window.setInterval(() => void reloadLifafa(), REFRESH_MS);
 }
 
+/** Claimed, or taken back: the success panel takes the place of everything else in the panel. */
+function showSuccess(root: HTMLElement, panel: HTMLElement): void {
+  root.querySelector<HTMLElement>("#claim-panel")!.hidden = true;
+  const box = root.querySelector<HTMLElement>("#success")!;
+  box.replaceChildren(panel);
+  box.hidden = false;
+  root.querySelector<HTMLElement>(".claim-grid")!.dataset.won = "";
+  scrollTo({ top: 0, behavior: "instant" });
+  panel.querySelector<HTMLElement>(".won-title")?.focus({ preventScroll: true }); // screen readers read it out
+}
+
 let reloadLifafa: () => Promise<void> = async () => undefined;
 let claimedBy: string | undefined; // the address that claimed on this page
 
@@ -110,10 +121,11 @@ function draw(card: HTMLElement, lifafaId: bigint, l: Lifafa): ClaimView {
   if (card.dataset.state !== view.kind) {
     card.dataset.state = view.kind;
     card.innerHTML = `
-      <p class="muted small">Lifafa #<span data-f="id"></span> · from <span data-f="sender"></span></p>
-      <p class="big-amount"><span data-f="amount"></span> USDC <span class="each">each</span></p>
+      <p class="amount-row"><span class="big-amount"><span data-f="amount"></span> USDC</span><span data-f="closes"></span></p>
+      <div data-f="bar"></div>
       <p class="status" data-f="status"></p>
       <p class="muted small" data-f="detail"></p>
+      <p class="muted small">Lifafa #<span data-f="id"></span> from <span data-f="sender"></span></p>
       <div data-f="action"></div>
     `;
     const put = (name: string) => card.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
@@ -124,11 +136,18 @@ function draw(card: HTMLElement, lifafaId: bigint, l: Lifafa): ClaimView {
     put("status").classList.toggle("status-open", view.kind === "open");
     if (view.kind !== "open") put("action").innerHTML = `<a class="btn btn-secondary" href="/">Send your own lifafa</a>`;
   }
-  const { status, detail } = describe(view, l);
+  const { status, closes, detail } = describe(view, l);
   const set = (name: string, text: string) => {
     const line = card.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
     if (line.textContent !== text) line.textContent = text;
   };
+  const bar = card.querySelector<HTMLElement>('[data-f="bar"]')!;
+  const claimed = String(l.claimed_count);
+  if (bar.dataset.claimed !== claimed) {
+    bar.dataset.claimed = claimed;
+    bar.innerHTML = shareBar(l.claimed_count, l.share_count);
+  }
+  set("closes", closes);
   set("status", status);
   set("detail", detail);
   return view;
@@ -139,36 +158,45 @@ function draw(card: HTMLElement, lifafaId: bigint, l: Lifafa): ClaimView {
 let walletCard: WalletCard | undefined;
 let checkRun = 0; // drops results from older checks if the wallet changes mid-check
 
-function startClaimer(section: HTMLElement, lifafaId: bigint, sender: string, amount: bigint): void {
+function startClaimer(root: HTMLElement, section: HTMLElement, lifafaId: bigint, sender: string, amount: bigint): void {
   if (walletCard) return; // mount once
   const ui: ClaimerUi = {
     line: section.querySelector<HTMLElement>("#claimer-status")!,
     action: section.querySelector<HTMLElement>("#claimer-action")!,
     done: section.querySelector<HTMLElement>("#claimer-done")!,
     notice: section.querySelector<HTMLElement>("#claimer-notice")!,
+    won: (panel) => showSuccess(root, panel),
   };
+  const walletOption = section.querySelector<HTMLElement>("#wallet-option")!;
+  const useWalletApp = () => void (walletOption.hidden = false);
   // Passkey option, loaded separately so the wallet option below never depends on it.
   const passkeyBody = section.querySelector<HTMLElement>("#passkey-body")!;
   void import("../passkeyCard")
     .then((m) =>
       m.mountPasskeyCard(passkeyBody, {
         lifafaId,
-        onClaimed: (wallet) => {
-          claimedBy = wallet; // keeps this section visible even if that was the last share
+        useWalletApp,
+        onClaimed: (wallet, panel) => {
+          claimedBy = wallet;
+          showSuccess(root, panel);
           void reloadLifafa(); // shares-left number updates
         },
       }),
     )
     .catch((err) => {
       console.error(err);
+      useWalletApp();
       passkeyBody.innerHTML = `<p class="muted small">Fingerprint wallets couldn't load. Reload the page, or use a wallet below.</p>`;
     });
   walletCard = mountWalletCard(section.querySelector<HTMLElement>("#wallet-body")!, {
-    onChange: (state) => void runChecks(state, ui, lifafaId, sender, amount),
+    onChange: (state) => {
+      if (state.wallet) useWalletApp(); // connected before, or from the header
+      void runChecks(state, ui, lifafaId, sender, amount);
+    },
   });
 }
 
-type ClaimerUi = { line: HTMLElement; action: HTMLElement; done: HTMLElement; notice: HTMLElement };
+type ClaimerUi = { line: HTMLElement; action: HTMLElement; done: HTMLElement; notice: HTMLElement; won: (panel: HTMLElement) => void };
 let doneFor: string | undefined; // the address the ✓ line belongs to
 
 async function runChecks(
@@ -188,7 +216,7 @@ async function runChecks(
     return;
   }
   if (wallet.address === claimedBy) {
-    line.hidden = true; // the 🎉 line above already says what happened
+    line.hidden = true; // the success panel already says what happened
     return;
   }
   if (!state.usdc) {
@@ -263,16 +291,10 @@ function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigin
     claimedBy = wallet.address;
     ui.action.innerHTML = "";
     ui.line.hidden = true;
-    markDone(ui, wallet, `🎉 You got ${formatUsdc(result.amount)} USDC!`, result.txHash);
-    ui.done.classList.add("done-big");
-    ui.done.insertAdjacentHTML("afterbegin", celebration("claim"));
     // Who paid the network fee (sponsor, or the user when the sponsor wasn't available).
     const note = { paidBy: result.paidBy, feeStroops: result.feeStroops, why: result.why } as const;
     reportFee(note);
-    const fee = document.createElement("span");
-    fee.className = "fee-line";
-    fee.textContent = feeLine(note);
-    ui.done.append(fee);
+    ui.won(successPanel({ kind: "claim", title: `You got ${formatUsdc(result.amount)} USDC`, lines: [`It's in your ${wallet.walletName} wallet.`, feeLine(note)], txHash: result.txHash }));
     await reloadLifafa(); // updated "X of N left"
     await walletCard?.refresh(); // updated USDC balance
   };
@@ -359,28 +381,31 @@ function show(line: HTMLElement, text: string, tone: "muted" | "ready" | "blocke
   line.hidden = false;
 }
 
-function describe(view: ClaimView, l: Lifafa): { status: string; detail: string } {
+function describe(view: ClaimView, l: Lifafa): { status: string; closes: string; detail: string } {
   const closes = `Closes ${formatTime(l.expires_at)}.`;
   switch (view.kind) {
     case "open":
       return {
-        status: `${view.sharesLeft} of ${l.share_count} left · open for ${formatTimeLeft(view.secondsLeft)} more`,
+        status: `${view.sharesLeft} of ${l.share_count} shares left`,
+        closes: `Closes in ${formatTimeLeft(view.secondsLeft)}`,
         detail: `${closes} The first ${l.share_count} people to claim each get one equal share.`,
       };
     case "allClaimed":
-      return { status: "All shares have been claimed.", detail: `All ${l.share_count} shares are gone.` };
+      return { status: "All shares have been claimed.", closes: "Finished", detail: `All ${l.share_count} shares are gone.` };
     case "expired":
       return {
         status: "This lifafa has closed.",
+        closes: "Closed",
         detail: `Time ran out at ${formatTime(l.expires_at)}. ${view.sharesLeft} of ${l.share_count} shares were not claimed; the sender can take them back.`,
       };
     case "takenBack":
-      return { status: "This lifafa has closed.", detail: "The sender has taken back the unclaimed money." };
+      return { status: "This lifafa has closed.", closes: "Closed", detail: "The sender has taken back the unclaimed money." };
   }
 }
 
 function showProblem(card: HTMLElement, message: string): void {
-  card.closest<HTMLElement>(".claim-grid")!.dataset.problem = ""; // no cover for a lifafa that isn't there
+  document.body.dataset.problem = ""; // no cover for a lifafa that isn't there
+  card.className = "problem";
   card.innerHTML = `
     <h1 class="problem-title">This lifafa won't open</h1>
     <p data-f="msg"></p>

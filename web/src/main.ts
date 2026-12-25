@@ -1,7 +1,4 @@
-import "@fontsource/rozha-one/400.css"; // headings, amounts, greetings (served from our own site)
-import "@fontsource/mukta/400.css"; // everything else, also in Hindi
-import "@fontsource/mukta/600.css";
-import "@fontsource/mukta/700.css";
+import "@fontsource-variable/plus-jakarta-sans/wght.css"; // all text (served from our own site)
 import { startAnalytics } from "./analytics";
 import { loadFailed } from "./loading";
 import { renderClaimShell } from "./pages/claimShell";

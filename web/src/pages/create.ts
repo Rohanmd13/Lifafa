@@ -5,7 +5,6 @@
 import { chainNow } from "../chainTime";
 import { claimerMessage } from "../claimerCheck";
 import { config } from "../config";
-import { coverArt } from "../coverArt";
 import { coverCard } from "../coverCard";
 import { coverById, COVERS, DEFAULT_COVER, type CoverId } from "../covers";
 import { checkCreateInput, DEFAULT_EXPIRY_SECONDS, EXPIRY_OPTIONS, MAX_SHARES, type CreateInput } from "../createInput";
@@ -24,7 +23,7 @@ import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "../walletSync
 export function renderCreate(root: HTMLElement): void {
   root.querySelector("#send-body")!.innerHTML = `
     <div class="send-grid" id="form-step">
-      <h2>Send a lifafa</h2>
+      <h2>Make your lifafa</h2>
       <section class="card" id="wallet-card">
         <h3>1. Your wallet</h3>
         <div id="wallet-body"></div>
@@ -35,25 +34,23 @@ export function renderCreate(root: HTMLElement): void {
       </section>
 
       <aside class="live-preview" aria-label="Preview of what your group will see">
-        <p class="preview-title">What your group will see</p>
-        <div class="card envelope">
+        <div class="preview-card">
           <div id="cover-preview"></div>
-          <p class="big-amount"><span id="preview-amount"></span> USDC <span class="each">each</span></p>
-          <p class="status status-open" id="preview-status"></p>
-          <p class="preview-button" aria-hidden="true">Claim with your fingerprint</p>
+          <p class="preview-row"><b><span id="preview-amount"></span> USDC each</b><span id="preview-status"></span></p>
+          <p class="preview-button" aria-hidden="true">Claim with fingerprint</p>
         </div>
+        <p class="preview-title">What your group will see</p>
       </aside>
 
       <section class="card" id="form-card">
       <h3>2. Your lifafa</h3>
       <form id="create-form" novalidate>
         <fieldset class="cover-picker">
-          <legend>Cover</legend>
+          <legend>Occasion</legend>
           ${COVERS.map(
             (c) => `<label class="cover-option">
               <input type="radio" name="cover" value="${c.id}"${c.id === DEFAULT_COVER ? " checked" : ""} />
-              <span class="cover-thumb">${coverArt(c.id)}</span>
-              <span class="cover-name">${c.label}</span>
+              <span class="cover-name" title="${c.label}">${c.label.replace(/ \(.*/, "")}</span>
             </label>`,
           ).join("")}
         </fieldset>
@@ -64,11 +61,11 @@ export function renderCreate(root: HTMLElement): void {
 
         <div class="pair">
           <div>
-            <label for="amount">Amount per person (USDC)</label>
-            <input id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="1" value="1" />
+            <label for="amount">Each person gets <span class="sr-only">(USDC)</span></label>
+            <div class="with-unit"><input id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="1" value="1" /><span aria-hidden="true">USDC</span></div>
           </div>
           <div>
-            <label for="shares">Number of people (1–${MAX_SHARES})</label>
+            <label for="shares">People <span class="muted">(1–${MAX_SHARES})</span></label>
             <input id="shares" name="shares" inputmode="numeric" autocomplete="off" placeholder="5" value="5" />
           </div>
         </div>
@@ -156,8 +153,7 @@ function updatePreview(root: HTMLElement): void {
     if (line.textContent !== text) line.textContent = text;
   };
   put("preview-amount", checked.ok ? formatUsdc(checked.value.amountPerShare) : "–");
-  const open = EXPIRY_OPTIONS.find((o) => o.seconds === expiry)?.label ?? "";
-  put("preview-status", checked.ok ? `${checked.value.shareCount} of ${checked.value.shareCount} left · open for ${open.replace(" (testing)", "")}` : "Fill in the amount and people");
+  put("preview-status", checked.ok ? `${checked.value.shareCount} of ${checked.value.shareCount} left` : "");
 
   const box = root.querySelector<HTMLElement>("#cover-preview")!;
   const key = `${cover} ${greeting}`;

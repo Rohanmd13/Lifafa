@@ -2,14 +2,13 @@
 // Connect a wallet; only the sender's wallet gets the "Take back N USDC" button.
 // The sender signs the contract's refund() and pays the small network fee (the SOW sponsors only
 // wallet creation and claims). The contract can only pay the original sender.
-import { config } from "./config";
 import { feeLine, reportFee } from "./feeSponsor";
 import { formatUsdc } from "./format";
 import { refundLifafa, simulateRefund, type RefundResult } from "./lifafa";
 import { setBusy, skeleton } from "./loading";
 import { showPending } from "./pendingTx";
-import { celebration } from "./scenes";
 import { TxNotConfirmedError } from "./sendTx";
+import { successPanel } from "./success";
 import {
   checkTakeBack,
   takeBackFailureMessage,
@@ -25,9 +24,11 @@ export type TakeBackOptions = {
   sender: string;
   /** Called after the money came back, or when a try failed (the page re-reads the lifafa). */
   onChanged: () => Promise<void>;
+  /** The money is back: show this panel. */
+  onDone: (panel: HTMLElement) => void;
 };
 
-export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onChanged }: TakeBackOptions): void {
+export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onChanged, onDone }: TakeBackOptions): void {
   section.innerHTML = `
     <h2>Are you the sender?</h2>
     <p class="muted small" data-f="intro">Connect the wallet you sent this lifafa from to take back the unclaimed money.</p>
@@ -35,7 +36,6 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
     <p class="claimer-status" data-f="line" hidden></p>
     <div data-f="action"></div>
     <p class="error small" data-f="err" hidden></p>
-    <p class="done done-big" data-f="done" hidden></p>
   `;
   const f = (name: string) => section.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
   const line = f("line");
@@ -150,23 +150,15 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
   }
 
   function showDone(result: { amount: bigint; txHash: string; feeStroops?: bigint }): void {
-    const done = f("done");
-    done.textContent = `✓ ${formatUsdc(result.amount)} USDC is back in your wallet. `;
-    if (result.txHash) {
-      const a = document.createElement("a");
-      a.href = `${config.explorerUrl}/tx/${encodeURIComponent(result.txHash)}`;
-      a.target = "_blank";
-      a.rel = "noopener";
-      a.textContent = "View transaction";
-      done.append(a);
-    }
     const note = { paidBy: "you", feeStroops: result.feeStroops } as const;
     reportFee(note);
-    const fee = document.createElement("span");
-    fee.className = "fee-line";
-    fee.textContent = feeLine(note);
-    done.append(fee);
-    done.insertAdjacentHTML("afterbegin", celebration("takeback"));
-    done.hidden = false;
+    onDone(
+      successPanel({
+        kind: "takeback",
+        title: `${formatUsdc(result.amount)} USDC is back`,
+        lines: ["It's in the wallet that sent this lifafa.", feeLine(note)],
+        txHash: result.txHash,
+      }),
+    );
   }
 }
