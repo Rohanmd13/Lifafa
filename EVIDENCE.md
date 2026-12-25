@@ -363,17 +363,69 @@ All returned `10000000` (1 USDC). **Passkey wallet creation through the app's ow
 tx [`4c5bdb7f0eebcedc3638158bec9f2ae8d58d48f128e060e9673e42b9e6cb6797`](https://stellar.expert/explorer/testnet/tx/4c5bdb7f0eebcedc3638158bec9f2ae8d58d48f128e060e9673e42b9e6cb6797),
 fee bump paid by Channels `GCNJB6…35CN` (0.0320070 XLM); no Friendbot used.
 
-Still to do (Rohan, on the deployed app): a sponsored classic claim, a self-paid classic claim
-(`?sponsor=off`), and a sponsored passkey claim on a phone from a WhatsApp link with a brand-new wallet.
+Checks on the deployed app: a sponsored classic claim, a self-paid classic claim (`?sponsor=off`), and a
+sponsored passkey claim on a phone from a WhatsApp link with a brand-new wallet. **All three done on lifafa `11`**
+(2026-12-25, see Deliverable 3, "Phone and laptop run").
 Lifafa `6` closed (2026-12-15T20:46:48Z) before these were run: 3 of 5 shares unclaimed (taken back on 2026-12-25).
 So lifafa `10` was made for them by `lifafa-dev` (5 shares × 1 USDC, 24 h, `expires_at` `1797721055` =
 2026-12-19T22:57:35Z = 20 Dec 04:27 IST). Claim link: https://lifafa-orcin.vercel.app/l/10
 Lifafa `10` also closed before the checks were run: **0 of 5 shares claimed**; the 5 USDC were
-taken back on 2026-12-25. The three checks move to lifafa `11`.
+taken back on 2026-12-25. The three checks moved to lifafa `11`.
 
 | Item | Value | Link |
 |---|---|---|
 | `create` lifafa 10 (sender `GAEN…MYIX2`), 5 USDC locked | `30d0a0e98f547cc9c88bf7c8c0cf665342e4b776cd0dbafab4c594f973ef6145` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/30d0a0e98f547cc9c88bf7c8c0cf665342e4b776cd0dbafab4c594f973ef6145) |
+
+### Create page with a festival cover + share link (lifafa id `11`), 2026-12-25
+
+Created by Rohan on **https://lifafa-orcin.vercel.app** (build `8f42278`) with `lifafa-dev`: 6 shares × 1 USDC,
+"48 hours", **Diwali** cover. Made for the phone run (claims below / in Deliverable 3).
+
+**Share link: https://lifafa-orcin.vercel.app/l/11?cover=diwali** (the cover is only in the link; it is not
+stored in the contract).
+
+| Item | Value | Link |
+|---|---|---|
+| `create` lifafa 11, 6 USDC locked, SUCCESS, ledger `6441020`, 2026-12-25T19:59:19Z | `2ae38ef0793949ca2720acf29d215e1a314cbcecbed29424faa7b4ec12669bd2` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/2ae38ef0793949ca2720acf29d215e1a314cbcecbed29424faa7b4ec12669bd2) |
+| Sender (`lifafa-dev`) | `GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2` | [stellar.expert](https://stellar.expert/explorer/testnet/account/GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2) |
+
+Verified on chain (Stellar RPC `getTransaction`): the only operation is `create(<sender>, 10000000, 6, 172800)` on the
+Lifafa contract `CC36…YCFV`, and it returned id `11`. `expires_at` `1798401559` = 2026-12-27T19:59:19Z =
+28 Dec 2026 01:29:19 IST (exactly 48 h after the create). `get_lifafa(11)` right after create:
+`{"amount_per_share":"10000000","claimed_count":0,"expires_at":1798401559,"refunded":false,"sender":"GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2","share_count":6}`
+
+### First-time passkey claims with sponsored fees, on phones (lifafa id `11`), 2026-12-25
+
+Two phone claims by Rohan on the live site from the lifafa `11` link: one opened from **WhatsApp** by a first-time
+user, one on an **iPhone opened from Telegram**. On chain, both wallets were **brand new**: each was created
+seconds before its claim and has made no other call. All four transactions are fee bumps **paid by OpenZeppelin
+Channels' fund account `GCNJB6V5YIODDSSCWXZ2VOKMRPRVZ2V723RRQS6STXE6NWTGVOJY35CN`**, and each claim's only
+authorization is signed by the claiming passkey wallet. Each wallet holds 1 USDC, with no trustline step.
+
+| Passkey wallet | Step | Tx hash | Time (UTC), ledger | Fee paid by Channels (XLM) |
+|---|---|---|---|---|
+| A [`CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6`](https://stellar.expert/explorer/testnet/contract/CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6) | Wallet created | [`83900954819f024e720b72b345e5f2f967d66889905bfc4946bb0c5b586add19`](https://stellar.expert/explorer/testnet/tx/83900954819f024e720b72b345e5f2f967d66889905bfc4946bb0c5b586add19) | 20:03:44Z, `6441073` | 0.0112627 |
+| A | **Claim, 1 USDC** | [`4cf633fa29db4d2ee84c156f0c3c063639fbc663c56b25ee5bc889c87d5eb68b`](https://stellar.expert/explorer/testnet/tx/4cf633fa29db4d2ee84c156f0c3c063639fbc663c56b25ee5bc889c87d5eb68b) | 20:04:04Z, `6441077` | 0.0322635 |
+| B [`CAZNPE5A42RC5UDKXGETTNLRZE24K32NOIROMRZ5FUR3COUJMTJTBSLM`](https://stellar.expert/explorer/testnet/contract/CAZNPE5A42RC5UDKXGETTNLRZE24K32NOIROMRZ5FUR3COUJMTJTBSLM) | Wallet created | [`8d0b0c0d38853985e48f4dcd38cb214d6bcd217771ab4fd7ac7338cf49384a47`](https://stellar.expert/explorer/testnet/tx/8d0b0c0d38853985e48f4dcd38cb214d6bcd217771ab4fd7ac7338cf49384a47) | 20:07:54Z, `6441123` | 0.0113046 |
+| B | **Claim, 1 USDC** | [`d1d8d3e87d5aa887a79ed4867801a4eb678e0811ca2adb86a971ceb38a6c3b0a`](https://stellar.expert/explorer/testnet/tx/d1d8d3e87d5aa887a79ed4867801a4eb678e0811ca2adb86a971ceb38a6c3b0a) | 20:08:09Z, `6441126` | 0.0323915 |
+
+To be confirmed by Rohan (the chain can't show it): which wallet (A or B) is the WhatsApp phone and which is the
+iPhone, the WhatsApp phone's model and browser, and whether Face ID worked inside Telegram or the page had to be
+opened in Safari. Step-by-step screenshots of the WhatsApp claim: to be added.
+
+### Wallet setup buttons on the claim page: "Get test XLM" and "Add USDC to my wallet" (step 10)
+
+A brand-new account (claimer C, [`GBSL3UKITYTK3W3K46C4XYG5G3XULQTCPGP4PHVLIXYHRKWWTC526N4Y`](https://stellar.expert/explorer/testnet/account/GBSL3UKITYTK3W3K46C4XYG5G3XULQTCPGP4PHVLIXYHRKWWTC526N4Y)) opened lifafa `11` with no testnet account and no USDC trustline, used the
+two in-app buttons, then claimed. The account's whole history is these three transactions, 45 seconds end to end:
+
+| # | In the app | On chain | Tx hash | Time (UTC) |
+|---|---|---|---|---|
+| 1 | **Get test XLM** | `create_account` by Friendbot, 10000 test XLM | [`f6410ca9924671c8ccd7095dcc60eba3896f087377b377c0a093a2112e71d94b`](https://stellar.expert/explorer/testnet/tx/f6410ca9924671c8ccd7095dcc60eba3896f087377b377c0a093a2112e71d94b) | 20:15:09Z |
+| 2 | **Add USDC to my wallet** | `change_trust` USDC:GBBD…FLA5, signed by the account | [`29445acb1499b4a695083fe3fca9117f8e3b4d79e2abb6cc3f453a3d667696f0`](https://stellar.expert/explorer/testnet/tx/29445acb1499b4a695083fe3fca9117f8e3b4d79e2abb6cc3f453a3d667696f0) | 20:15:29Z |
+| 3 | **Claim 1 USDC** | `claim(11, GBSL3…6N4Y)`, fee paid by Channels | [`a1c3d59835babf4b0e1ab2fe1c03443ab2b9a79a34542163ee9f38902a8beaf5`](https://stellar.expert/explorer/testnet/tx/a1c3d59835babf4b0e1ab2fe1c03443ab2b9a79a34542163ee9f38902a8beaf5) | 20:15:54Z |
+
+The same buttons were added to the create page in `6a162d7` (checked that the right button shows; not yet
+pressed there in a real run).
 
 ### First create from the web app (lifafa id `1`)
 
@@ -469,3 +521,21 @@ The sender paid the network fee (the SOW sponsors wallet creation and claims onl
 
 Total taken back: 10 USDC. `lifafa-dev`'s balance went from 2 to **12 USDC**, and `get_lifafa` now shows
 `"refunded":true` for all four.
+
+### Phone and laptop run in the live app (lifafa id `11`), 2026-12-25
+
+create → share → claim on the live site, all by Rohan. Lifafa `11`: 6 × 1 USDC, 48 h, Diwali cover, create tx
+[`2ae38ef0…9bd2`](https://stellar.expert/explorer/testnet/tx/2ae38ef0793949ca2720acf29d215e1a314cbcecbed29424faa7b4ec12669bd2). All 5 claims below were read from the
+contract's `Claimed` events (Stellar RPC `getEvents`), and each transaction was decoded: SUCCESS, one operation,
+`claim(11, <claimer>)`, returned `10000000` (1 USDC).
+
+| # | Claimer | Wallet type, device | Claim tx | Time (UTC) | Fee paid by | Fee (XLM) |
+|---|---|---|---|---|---|---|
+| 1 | [`CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6`](https://stellar.expert/explorer/testnet/contract/CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6) | Passkey (new), phone: WhatsApp or iPhone/Telegram, to be confirmed | [`4cf633fa29db4d2ee84c156f0c3c063639fbc663c56b25ee5bc889c87d5eb68b`](https://stellar.expert/explorer/testnet/tx/4cf633fa29db4d2ee84c156f0c3c063639fbc663c56b25ee5bc889c87d5eb68b) | 20:04:04Z | Sponsor: Channels `GCNJB6…35CN` (fee bump) | 0.0322635 |
+| 2 | [`CAZNPE5A42RC5UDKXGETTNLRZE24K32NOIROMRZ5FUR3COUJMTJTBSLM`](https://stellar.expert/explorer/testnet/contract/CAZNPE5A42RC5UDKXGETTNLRZE24K32NOIROMRZ5FUR3COUJMTJTBSLM) | Passkey (new), phone: WhatsApp or iPhone/Telegram, to be confirmed | [`d1d8d3e87d5aa887a79ed4867801a4eb678e0811ca2adb86a971ceb38a6c3b0a`](https://stellar.expert/explorer/testnet/tx/d1d8d3e87d5aa887a79ed4867801a4eb678e0811ca2adb86a971ceb38a6c3b0a) | 20:08:09Z | Sponsor: Channels `GCNJB6…35CN` (fee bump) | 0.0323915 |
+| 3 | [`GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE`](https://stellar.expert/explorer/testnet/account/GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE) | Classic, Freighter on a laptop | [`068a419cc9a4ef3a636f308b0f21ee447cdd7440a7e4a8a9d72312dd19fcc98f`](https://stellar.expert/explorer/testnet/tx/068a419cc9a4ef3a636f308b0f21ee447cdd7440a7e4a8a9d72312dd19fcc98f) | 20:11:34Z | Sponsor: Channels `GCNJB6…35CN` (fee bump) | 0.0030271 |
+| 4 | [`GCLCAUSJZGNQ53UNP7DPVXINPMJXY3RCD6QPNLFW53VYFJOHLT53ELNS`](https://stellar.expert/explorer/testnet/account/GCLCAUSJZGNQ53UNP7DPVXINPMJXY3RCD6QPNLFW53VYFJOHLT53ELNS) | Classic, Freighter on a laptop, link with `sponsor=off` | [`af36db2bd029850fd5f576fa4a4cc265339edf74e9a18ee66e772d2da1a92d88`](https://stellar.expert/explorer/testnet/tx/af36db2bd029850fd5f576fa4a4cc265339edf74e9a18ee66e772d2da1a92d88) | 20:12:54Z | **The claimer itself** (no fee bump) | 0.0030169 |
+| 5 | [`GBSL3UKITYTK3W3K46C4XYG5G3XULQTCPGP4PHVLIXYHRKWWTC526N4Y`](https://stellar.expert/explorer/testnet/account/GBSL3UKITYTK3W3K46C4XYG5G3XULQTCPGP4PHVLIXYHRKWWTC526N4Y) | Classic, brand-new account (setup buttons, see Deliverable 2) | [`a1c3d59835babf4b0e1ab2fe1c03443ab2b9a79a34542163ee9f38902a8beaf5`](https://stellar.expert/explorer/testnet/tx/a1c3d59835babf4b0e1ab2fe1c03443ab2b9a79a34542163ee9f38902a8beaf5) | 20:15:54Z | Sponsor: Channels `GCNJB6…35CN` (fee bump) | 0.0030265 |
+
+After the run `get_lifafa(11)` shows `"claimed_count":5` of 6. The last share is left on purpose: after the lifafa
+closes (2026-12-27T19:59:19Z = 28 Dec 01:29 IST) the sender takes it back in the app. Still to do.
