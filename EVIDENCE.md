@@ -359,8 +359,17 @@ All returned `10000000` (1 USDC). **Passkey wallet creation through the app's ow
 tx [`4c5bdb7f0eebcedc3638158bec9f2ae8d58d48f128e060e9673e42b9e6cb6797`](https://stellar.expert/explorer/testnet/tx/4c5bdb7f0eebcedc3638158bec9f2ae8d58d48f128e060e9673e42b9e6cb6797),
 fee bump paid by Channels `GCNJB6…35CN` (0.0320070 XLM); no Friendbot used.
 
-Still to do (Rohan, on the deployed app, lifafa `6`): a sponsored classic claim, a self-paid classic claim
+Still to do (Rohan, on the deployed app): a sponsored classic claim, a self-paid classic claim
 (`?sponsor=off`), and a sponsored passkey claim on a phone from a WhatsApp link with a brand-new wallet.
+Lifafa `6` closed (2026-12-15T20:46:48Z) before these were run: 3 of 5 shares unclaimed, not refunded yet.
+So lifafa `10` was made for them by `lifafa-dev` (5 shares × 1 USDC, 24 h, `expires_at` `1797721055` =
+2026-12-19T22:57:35Z = 20 Dec 04:27 IST). Claim link: https://lifafa-orcin.vercel.app/l/10
+Lifafa `10` also closed before the checks were run: **0 of 5 shares claimed**, 5 USDC still inside, not refunded
+yet (`get_lifafa(10)` read on 2026-12-25). The three checks move to lifafa `11`.
+
+| Item | Value | Link |
+|---|---|---|
+| `create` lifafa 10 (sender `GAEN…MYIX2`), 5 USDC locked | `30d0a0e98f547cc9c88bf7c8c0cf665342e4b776cd0dbafab4c594f973ef6145` | [stellar.expert](https://stellar.expert/explorer/testnet/tx/30d0a0e98f547cc9c88bf7c8c0cf665342e4b776cd0dbafab4c594f973ef6145) |
 
 ### First create from the web app (lifafa id `1`)
 
