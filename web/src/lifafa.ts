@@ -58,6 +58,39 @@ export async function simulateClaim(lifafaId: bigint, claimer: string): Promise<
   return tx.result;
 }
 
+/** Dry run of `refund` ("Take back") on testnet: nothing is signed or sent. Returns the amount it WOULD
+ *  pay back, or throws the contract's refusal (e.g. Error(Contract, #10) = RefundTooEarly). */
+export async function simulateRefund(lifafaId: bigint, sender: string): Promise<bigint> {
+  const tx = await client(sender).refund({ lifafa_id: lifafaId });
+  throwIfSimulationFailed(tx);
+  return tx.result;
+}
+
+export type RefundResult = { amount: bigint; txHash: string; feeStroops?: bigint };
+
+/**
+ * Real `refund` ("Take back"): dry run, the sender's wallet signs, sent through Stellar RPC. The sender
+ * pays the network fee. The contract pays the unclaimed money to the original sender only.
+ */
+export async function refundLifafa(
+  lifafaId: bigint,
+  sender: string,
+  signTransaction: SignTransaction,
+  onSigned?: () => void,
+): Promise<RefundResult> {
+  const signAndReport: SignTransaction = async (xdr, opts) => {
+    const signed = await signTransaction(xdr, opts);
+    onSigned?.();
+    return signed;
+  };
+  const tx = await client(sender, signAndReport).refund({ lifafa_id: lifafaId });
+  throwIfSimulationFailed(tx);
+  const sent = await tx.signAndSend();
+  const txHash = sent.sendTransactionResponse?.hash ?? "";
+  const amount = sent.result; // throws if the transaction failed on chain
+  return { amount, txHash, feeStroops: await feeChargedStroops(txHash) };
+}
+
 export type CreateResult = { lifafaId: bigint; txHash: string };
 
 /**

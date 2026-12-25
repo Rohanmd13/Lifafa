@@ -1,6 +1,6 @@
 // Live check against Stellar TESTNET (needs internet). Read-only: nothing is signed or sent.
 import { describe, expect, it } from "vitest";
-import { contractErrorName, getLifafa, simulateClaim, simulateCreate } from "./lifafa";
+import { contractErrorName, getLifafa, simulateClaim, simulateCreate, simulateRefund } from "./lifafa";
 import { checkCreateInput } from "./createInput";
 
 describe("getLifafa on testnet", () => {
@@ -40,5 +40,17 @@ describe("simulateClaim on testnet (dry run, nothing signed or sent)", () => {
   it("claimer-1 is refused on lifafa #1 because its 5 minutes are over (Expired)", async () => {
     const err = await simulateClaim(1n, CLAIMER_1).catch((e) => e);
     expect(contractErrorName(err)).toBe("Expired");
+  }, 30_000);
+});
+
+describe("simulateRefund on testnet (dry run, nothing signed or sent)", () => {
+  it("lifafa #0 was already taken back (AlreadyRefunded)", async () => {
+    const err = await simulateRefund(0n, "GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2").catch((e) => e);
+    expect(contractErrorName(err)).toBe("AlreadyRefunded");
+  }, 30_000);
+
+  it("lifafa #2 was fully claimed (NothingToRefund)", async () => {
+    const err = await simulateRefund(2n, "GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE").catch((e) => e);
+    expect(contractErrorName(err)).toBe("NothingToRefund");
   }, 30_000);
 });

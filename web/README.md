@@ -96,7 +96,7 @@ Part 2: claim page at `/l/<id>` (classic wallets only)
 5. [x] Real run: empty second Varial account (Friendbot -> trustline -> claim) + sender-can't-claim check, in EVIDENCE.md
 
 Later:
-- Sender's "Take back" button (calls `refund` after expiry)
+- [x] Sender's "Take back" button (calls `refund` after expiry; shown only to the sender's wallet)
 - Festival covers
 - Passkey smart wallets (Smart Account Kit)
 - Fee sponsorship (OpenZeppelin Relayer, self-paid fallback)

@@ -2,6 +2,7 @@
 // Shows the lifafa (no wallet needed). While it is open: connect a wallet and check if it can claim.
 // New wallets get help: "Get test XLM" (testnet Friendbot) and "Add USDC to my wallet" (trustline).
 // When every check passes: a "Claim" button signs in the wallet and sends through Stellar RPC.
+// After it closes with money left: the sender's "Take back" box (takeBackCard.ts).
 // Above it: the "Claim with fingerprint" (passkey wallet) option, from passkeyCard.ts.
 import { chainNow, syncChainTime } from "../chainTime";
 import {
@@ -26,6 +27,7 @@ import {
   type Lifafa,
 } from "../lifafa";
 import { addUsdcTrustline, fundWithFriendbot } from "../onboarding";
+import { mountTakeBackCard } from "../takeBackCard";
 import type { ConnectedWallet } from "../wallet";
 import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "../walletSync";
 import { mountWalletCard, type WalletCard, type WalletState } from "../walletCard";
@@ -49,6 +51,8 @@ export function renderClaim(root: HTMLElement, lifafaId: bigint): void {
       <p class="claimer-status" id="claimer-status" hidden></p>
       <div id="claimer-action"></div>
     </section>
+
+    <section class="card" id="takeback-section" hidden></section>
   `;
   root.querySelector<HTMLElement>('[data-f="id"]')!.textContent = lifafaId.toString();
   mountDebugLine(root); // only with ?debug=1
@@ -73,7 +77,16 @@ async function load(root: HTMLElement, lifafaId: bigint): Promise<void> {
     return;
   }
 
-  const onDraw = (open: boolean) => {
+  const takeBackSection = root.querySelector<HTMLElement>("#takeback-section")!;
+  let takeBackMounted = false;
+  const onDraw = (view: ClaimView) => {
+    const open = view.kind === "open";
+    // Closed with money left: the sender can take it back. Stays visible afterwards (with the ✓ line).
+    if (view.kind === "expired" && !takeBackMounted) {
+      takeBackMounted = true;
+      takeBackSection.hidden = false;
+      mountTakeBackCard(takeBackSection, { lifafaId, sender: lifafa.sender, onChanged: () => reloadLifafa() });
+    }
     // After a claim the section stays visible (with the 🎉 line), even if that was the last share.
     claimSection.hidden = !open && !claimedBy;
     if (open) startClaimer(claimSection, lifafaId, lifafa.sender, lifafa.amount_per_share);
@@ -100,8 +113,8 @@ async function load(root: HTMLElement, lifafaId: bigint): Promise<void> {
 let reloadLifafa: () => Promise<void> = async () => undefined;
 let claimedBy: string | undefined; // the address that claimed on this page
 
-/** Draw the lifafa card. Returns true while it is open for claims. */
-function draw(card: HTMLElement, lifafaId: bigint, l: Lifafa): boolean {
+/** Draw the lifafa card. Returns what it shows (open, expired, …). */
+function draw(card: HTMLElement, lifafaId: bigint, l: Lifafa): ClaimView {
   const view = claimView(l, chainNow());
   if (view.kind !== "open") {
     window.clearInterval(ticker);
@@ -129,7 +142,7 @@ function draw(card: HTMLElement, lifafaId: bigint, l: Lifafa): boolean {
   if (view.kind !== "open") {
     f("action").innerHTML = `<p class="small"><a href="/">Send your own lifafa</a></p>`;
   }
-  return view.kind === "open";
+  return view;
 }
 
 // ---------- claimer: connect + checks ----------
