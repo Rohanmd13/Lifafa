@@ -1,6 +1,7 @@
 // Claim page, opened from a link like /l/<id>.
 // Shows the lifafa (no wallet needed). While it is open: connect a wallet and check if it can claim.
-// New wallets get help: "Get test XLM" (testnet Friendbot) and "Add USDC to my wallet" (trustline).
+// New wallets get help: "Get test XLM" and "Add USDC to my wallet" (setupButtons.ts).
+// The festival cover comes from the link (?cover=diwali, covers.ts); unknown or missing = Classic.
 // When every check passes: a "Claim" button signs in the wallet and sends through Stellar RPC.
 // After it closes with money left: the sender's "Take back" box (takeBackCard.ts).
 // Above it: the "Claim with fingerprint" (passkey wallet) option, from passkeyCard.ts.
@@ -14,19 +15,18 @@ import {
 } from "../claimerCheck";
 import { claimView, formatTimeLeft, type ClaimView } from "../claimView";
 import { config } from "../config";
+import { coverArt, coverFromSearch } from "../covers";
 import { mountDebugLine } from "../debugLine";
 import { formatTime, formatUsdc, shortAddress } from "../format";
 import { feeLine, reportFee, secondSignatureMessage } from "../feeSponsor";
 import {
   claimLifafa,
   contractErrorName,
-  errorText,
   getLifafa,
-  isUserRejection,
   simulateClaim,
   type Lifafa,
 } from "../lifafa";
-import { addUsdcTrustline, fundWithFriendbot } from "../onboarding";
+import { showFriendbotButton, showTrustlineButton, type SetupContext } from "../setupButtons";
 import { mountTakeBackCard } from "../takeBackCard";
 import type { ConnectedWallet } from "../wallet";
 import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "../walletSync";
@@ -121,7 +121,10 @@ function draw(card: HTMLElement, lifafaId: bigint, l: Lifafa): ClaimView {
     window.clearInterval(refresher);
   }
 
+  const cover = coverFromSearch(location.search);
   card.innerHTML = `
+    <div class="cover">${coverArt(cover.id)}</div>
+    <p class="cover-greeting">${cover.greeting}</p>
     <p class="muted small">Lifafa #<span data-f="id"></span> · from <span data-f="sender"></span></p>
     <p class="big-amount"><span data-f="amount"></span> USDC <span class="muted">each</span></p>
     <p class="status" data-f="status"></p>
@@ -175,7 +178,6 @@ function startClaimer(section: HTMLElement, lifafaId: bigint, sender: string, am
       passkeyBody.innerHTML = `<p class="muted small">Fingerprint wallets couldn't load. Reload the page, or use a wallet below.</p>`;
     });
   walletCard = mountWalletCard(section.querySelector<HTMLElement>("#wallet-body")!, {
-    showUsdcHelp: false, // the claimer status below explains each case
     onChange: (state) => void runChecks(state, ui, lifafaId, sender, amount),
   });
 }
@@ -223,8 +225,18 @@ async function runChecks(
   }
   if (run !== checkRun) return; // a newer check started; ignore this one
   show(line, claimerMessage(status, formatUsdc(amount)), status.kind === "ready" ? "ready" : "blocked");
-  if (status.kind === "noAccount") showFriendbotButton(ui, wallet);
-  if (status.kind === "noTrustline") showTrustlineButton(ui, wallet);
+  if (walletCard) {
+    const setup: SetupContext = {
+      action: ui.action,
+      wallet,
+      card: walletCard,
+      readyToSign: () => readyToSign(ui),
+      followWallet: () => followWallet(ui),
+      markDone: (text, txHash) => markDone(ui, wallet, text, txHash),
+    };
+    if (status.kind === "noAccount") showFriendbotButton(setup);
+    if (status.kind === "noTrustline") showTrustlineButton(setup);
+  }
   if (status.kind === "ready") showClaimButton(ui, wallet, lifafaId, status.amount);
 }
 
@@ -308,78 +320,6 @@ function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigin
       err.hidden = false;
       if (e instanceof WalletAccountChangedError) await followWallet(ui);
       void reloadLifafa(); // if it closed or ran out, the card shows that now
-    }
-  });
-}
-
-// ---------- help for new wallets ----------
-
-function showFriendbotButton(ui: ClaimerUi, wallet: ConnectedWallet): void {
-  ui.action.innerHTML = `
-    <button type="button" class="btn btn-wide" data-f="go">Get test XLM (testnet only, free)</button>
-    <p class="muted small">Asks Stellar's testnet Friendbot for free play-money XLM. It has no real value
-      and only works on Testnet.</p>
-    <p class="error small" data-f="err" hidden></p>
-  `;
-  const button = ui.action.querySelector<HTMLButtonElement>('[data-f="go"]')!;
-  const err = ui.action.querySelector<HTMLElement>('[data-f="err"]')!;
-  button.addEventListener("click", async () => {
-    button.disabled = true;
-    button.textContent = "Getting test XLM…";
-    err.hidden = true;
-    try {
-      const outcome = await fundWithFriendbot(wallet.address);
-      if (!outcome.ok) throw new Error(outcome.reason);
-      markDone(ui, wallet, "✓ Test XLM received (free testnet play money).");
-      await walletCard?.refresh(); // re-reads the account, which re-runs the checks
-    } catch (e) {
-      console.error(e);
-      button.disabled = false;
-      button.textContent = "Get test XLM (testnet only, free)";
-      err.textContent = `Could not get test XLM. Wait a minute and try again. (${errorText(e).slice(0, 160)})`;
-      err.hidden = false;
-    }
-  });
-}
-
-function showTrustlineButton(ui: ClaimerUi, wallet: ConnectedWallet): void {
-  const label = "Add USDC to my wallet";
-  ui.action.innerHTML = `
-    <button type="button" class="btn btn-wide" data-f="go">${label}</button>
-    <p class="muted small">A one-time setup so your wallet can hold USDC. Your wallet will ask you to approve it.
-      It costs a tiny amount of test XLM.</p>
-    <p class="error small" data-f="err" hidden></p>
-  `;
-  const button = ui.action.querySelector<HTMLButtonElement>('[data-f="go"]')!;
-  const err = ui.action.querySelector<HTMLElement>('[data-f="err"]')!;
-  button.addEventListener("click", async () => {
-    button.disabled = true;
-    button.textContent = "Checking your wallet…";
-    err.hidden = true;
-    if (!(await readyToSign(ui)) || !walletCard) {
-      button.disabled = false;
-      button.textContent = label;
-      return;
-    }
-    button.textContent = "Waiting for your wallet…";
-    try {
-      const hash = await addUsdcTrustline(wallet.address, walletCard.signer(), () => {
-        button.textContent = "Adding USDC…";
-      });
-      markDone(ui, wallet, "✓ USDC added to your wallet.", hash);
-      await walletCard?.refresh(); // re-reads the account, which re-runs the checks
-    } catch (e) {
-      console.error(e);
-      button.disabled = false;
-      button.textContent = label;
-      err.textContent =
-        e instanceof WalletAccountChangedError
-          ? WALLET_CHANGED_MESSAGE
-          : isUserRejection(e)
-            ? "You cancelled in your wallet. Nothing was sent."
-            : `Could not add USDC. Nothing was changed. (${errorText(e).slice(0, 160)})`;
-      err.hidden = false;
-      if (e instanceof WalletAccountChangedError) await followWallet(ui);
     }
   });
 }

@@ -3,6 +3,8 @@
 //   /l/<id>   -> claim page for lifafa <id> (id is a whole number)
 //   anything else -> not found
 
+import { DEFAULT_COVER, type CoverId } from "./covers";
+
 export type Route =
   | { page: "create" }
   | { page: "claim"; lifafaId: bigint }
@@ -35,8 +37,13 @@ export function claimPath(lifafaId: bigint | number): string {
 /**
  * The full link to share: the address of the site this page is running on + /l/<id>.
  * On Vercel that is the live site (e.g. https://lifafa.vercel.app/l/7); on your computer, the dev server.
- * Never hard-code a domain here.
+ * Never hard-code a domain here. The festival cover goes in the link (?cover=diwali); Classic needs none.
  */
-export function shareLink(lifafaId: bigint | number, origin: string = window.location.origin): string {
-  return `${origin.replace(/\/$/, "")}${claimPath(lifafaId)}`;
+export function shareLink(
+  lifafaId: bigint | number,
+  origin: string = window.location.origin,
+  cover: CoverId = DEFAULT_COVER,
+): string {
+  const query = cover === DEFAULT_COVER ? "" : `?cover=${cover}`;
+  return `${origin.replace(/\/$/, "")}${claimPath(lifafaId)}${query}`;
 }

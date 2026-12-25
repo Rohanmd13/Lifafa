@@ -1,9 +1,13 @@
-// Create page: connect a wallet, fill the form, see the total, sign, get the share link.
+// Create page: connect a wallet, pick a cover, fill the form, see the total, sign, get the share link.
+// A wallet that isn't ready gets "Get test XLM" / "Add USDC to my wallet" (setupButtons.ts).
+import { claimerMessage } from "../claimerCheck";
 import { config } from "../config";
+import { coverArt, coverById, COVERS, DEFAULT_COVER, type CoverId } from "../covers";
 import { checkCreateInput, DEFAULT_EXPIRY_SECONDS, EXPIRY_OPTIONS, MAX_SHARES } from "../createInput";
 import { formatUsdc } from "../format";
 import { createLifafa, errorText } from "../lifafa";
 import { shareLink } from "../router";
+import { showFriendbotButton, showTrustlineButton, type SetupContext } from "../setupButtons";
 import { mountWalletCard, usdcBalance, type WalletCard, type WalletState } from "../walletCard";
 import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "../walletSync";
 
@@ -15,11 +19,26 @@ export function renderCreate(root: HTMLElement): void {
     <section class="card">
       <h2>1. Your wallet</h2>
       <div id="wallet-body"></div>
+      <p class="warning small" id="setup-notice" hidden></p>
+      <p class="done small" id="setup-done" hidden></p>
+      <p class="claimer-status claimer-blocked" id="setup-line" hidden></p>
+      <div id="setup-action"></div>
     </section>
 
     <section class="card">
       <h2>2. Your lifafa</h2>
       <form id="create-form" novalidate>
+        <fieldset class="cover-picker">
+          <legend>Cover</legend>
+          ${COVERS.map(
+            (c) => `<label class="cover-option">
+              <input type="radio" name="cover" value="${c.id}"${c.id === DEFAULT_COVER ? " checked" : ""} />
+              <span class="cover-thumb">${coverArt(c.id)}</span>
+              <span class="cover-name">${c.label}</span>
+            </label>`,
+          ).join("")}
+        </fieldset>
+
         <label for="amount">Amount per person (USDC)</label>
         <input id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="1" value="1" />
 
@@ -47,9 +66,12 @@ export function renderCreate(root: HTMLElement): void {
   const resultCard = root.querySelector<HTMLElement>("#result")!;
 
   const card = mountWalletCard(root.querySelector<HTMLElement>("#wallet-body")!, {
-    showUsdcHelp: true,
-    onChange: (state) => updateForm(form, state),
+    onChange: (state) => {
+      updateForm(form, state);
+      updateSetup(root, state);
+    },
   });
+  setupCard = card;
   const refreshForm = () => updateForm(form, card.state);
   form.addEventListener("input", refreshForm);
   form.addEventListener("submit", (e) => {
@@ -59,11 +81,65 @@ export function renderCreate(root: HTMLElement): void {
   refreshForm();
 }
 
+// ---------- wallet not ready yet ----------
+
+let setupCard: WalletCard | undefined;
+let setupDoneFor: string | undefined; // the address the ✓ line belongs to
+
+function updateSetup(root: HTMLElement, state: WalletState): void {
+  const el = (id: string) => root.querySelector<HTMLElement>(`#${id}`)!;
+  const [notice, done, line, action] = [el("setup-notice"), el("setup-done"), el("setup-line"), el("setup-action")];
+  const { wallet, usdc } = state;
+  action.innerHTML = "";
+  line.hidden = true;
+  if (wallet?.address !== setupDoneFor) done.hidden = true; // a ✓ from another wallet no longer applies
+  const card = setupCard;
+  if (!card || !wallet || !state.networkOk || !usdc || usdc.kind === "ok") return;
+
+  line.textContent = claimerMessage(usdc, "");
+  line.hidden = false;
+  const walletChanged = () => {
+    notice.textContent = WALLET_CHANGED_MESSAGE;
+    notice.hidden = false;
+  };
+  const ctx: SetupContext = {
+    action,
+    wallet,
+    card,
+    readyToSign: async () => {
+      notice.hidden = true;
+      const same = await card.confirmAccount();
+      if (!same) walletChanged();
+      return same;
+    },
+    followWallet: async () => {
+      walletChanged();
+      await card.confirmAccount();
+    },
+    markDone: (text, txHash) => {
+      setupDoneFor = wallet.address;
+      done.textContent = `${text} `;
+      if (txHash) {
+        const a = document.createElement("a");
+        a.href = `${config.explorerUrl}/tx/${encodeURIComponent(txHash)}`;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = "View transaction";
+        done.append(a);
+      }
+      done.hidden = false;
+    },
+  };
+  if (usdc.kind === "noAccount") showFriendbotButton(ctx);
+  else showTrustlineButton(ctx);
+}
+
 // ---------- form ----------
 
 function readForm(form: HTMLFormElement) {
   const get = (id: string) => form.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!.value;
-  return { amount: get("amount"), shares: get("shares"), expiry: Number(get("expiry")) };
+  const cover = coverById(form.querySelector<HTMLInputElement>('input[name="cover"]:checked')?.value).id;
+  return { amount: get("amount"), shares: get("shares"), expiry: Number(get("expiry")), cover };
 }
 
 function updateForm(form: HTMLFormElement, state: WalletState): void {
@@ -89,7 +165,7 @@ function updateForm(form: HTMLFormElement, state: WalletState): void {
   let enabled = checked.ok;
   if (!state.wallet) [label, enabled] = ["Connect a wallet first", false];
   else if (!state.networkOk) [label, enabled] = ["Switch your wallet to Testnet", false];
-  else if (usdcBalance(state) === undefined) [label, enabled] = ["Needs test USDC (see wallet)", false];
+  else if (usdcBalance(state) === undefined) [label, enabled] = ["Set up your wallet first (step 1)", false];
   else if (checked.ok) label = `Lock ${formatUsdc(checked.value.total)} USDC and create`;
   button.textContent = label;
   button.disabled = !enabled;
@@ -103,7 +179,7 @@ async function submit(form: HTMLFormElement, card: WalletCard, resultCard: HTMLE
   const error = form.querySelector<HTMLElement>("#form-error")!;
   if (!wallet || button.dataset.busy === "1") return;
 
-  const { amount, shares, expiry } = readForm(form);
+  const { amount, shares, expiry, cover } = readForm(form);
   const checked = checkCreateInput(amount, shares, expiry, usdcBalance(state));
   if (!checked.ok) return;
 
@@ -137,7 +213,7 @@ async function submit(form: HTMLFormElement, card: WalletCard, resultCard: HTMLE
       status.textContent = "Signed. Waiting for the network to confirm (a few seconds).";
     });
     setBusy(false);
-    showResult(resultCard, result.lifafaId, result.txHash, checked.value.total);
+    showResult(resultCard, result.lifafaId, result.txHash, checked.value.total, cover);
     void card.refresh(); // new USDC balance
   } catch (err) {
     console.error(err);
@@ -159,9 +235,10 @@ function friendlyCreateError(err: unknown): string {
   return `Could not create the lifafa. Nothing was locked. (${text.slice(0, 160)})`;
 }
 
-function showResult(card: HTMLElement, lifafaId: bigint, txHash: string, total: bigint): void {
-  const link = shareLink(lifafaId);
+function showResult(card: HTMLElement, lifafaId: bigint, txHash: string, total: bigint, cover: CoverId): void {
+  const link = shareLink(lifafaId, undefined, cover);
   card.innerHTML = `
+    <div class="cover">${coverArt(cover)}</div>
     <h2>Lifafa #<span data-f="id"></span> is ready</h2>
     <p><span data-f="total"></span> USDC is locked. Share this link with your group:</p>
     <div class="share-row">

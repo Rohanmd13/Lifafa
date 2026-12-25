@@ -31,8 +31,6 @@ export type WalletState = {
 };
 
 export type WalletCardOptions = {
-  /** Show the "no trustline" / "not on testnet" help under the balance (create page). */
-  showUsdcHelp: boolean;
   /** Called whenever the state changes (connect, switch, disconnect, balance read). */
   onChange: (state: WalletState) => void;
 };
@@ -76,7 +74,6 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
         <dt>Address</dt><dd><a data-f="address" target="_blank" rel="noopener"></a></dd>
         <dt>Test USDC</dt><dd data-f="balance" class="muted">Checking…</dd>
       </dl>
-      <p class="note small" data-f="usdc-note" hidden></p>
       <p class="warning small" data-f="network-note" hidden></p>
       <div class="wallet-buttons">
         <button type="button" class="btn btn-secondary" data-f="switch">Switch wallet</button>
@@ -111,7 +108,6 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
     }
 
     const balance = f("balance");
-    const usdcNote = f("usdc-note");
     let status: UsdcStatus;
     try {
       status = await getUsdcStatus(wallet.address);
@@ -132,21 +128,9 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
     } else if (status.kind === "noTrustline") {
       balance.textContent = "No USDC trustline";
       balance.classList.add("error");
-      if (options.showUsdcHelp) {
-        usdcNote.textContent =
-          "This account has no USDC trustline, so it cannot hold test USDC yet. " +
-          `In your wallet, add the asset USDC with issuer ${config.usdc.issuer} (Testnet).`;
-        usdcNote.hidden = false;
-      }
     } else {
       balance.textContent = "Account not on Testnet";
       balance.classList.add("error");
-      if (options.showUsdcHelp) {
-        usdcNote.textContent =
-          "This address does not exist on Testnet yet. Fund it with test XLM first " +
-          "(Friendbot, or the 'Fund' button in your wallet), then add a USDC trustline.";
-        usdcNote.hidden = false;
-      }
     }
     changed();
   };

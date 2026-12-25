@@ -97,7 +97,7 @@ Part 2: claim page at `/l/<id>` (classic wallets only)
 
 Later:
 - [x] Sender's "Take back" button (calls `refund` after expiry; shown only to the sender's wallet)
-- Festival covers
+- [x] Festival covers (`src/covers.ts`): original SVG art, chosen on the create page, carried in the link (`?cover=diwali`)
 - Passkey smart wallets (Smart Account Kit)
 - Fee sponsorship (OpenZeppelin Relayer, self-paid fallback)
 - Smaller bundle: the kit uses stellar-sdk 17 and the bindings use 16, so two copies ship today

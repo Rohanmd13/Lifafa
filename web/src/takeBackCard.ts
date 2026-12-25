@@ -78,7 +78,6 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
   };
 
   const card = mountWalletCard(f("wallet"), {
-    showUsdcHelp: false,
     onChange: (state) => {
       err.hidden = true;
       void check(state);
