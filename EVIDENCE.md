@@ -59,6 +59,10 @@ claimer-1 `10000000`, claimer-2 `10000000`, contract `0`.
 Final `get_lifafa(0)`:
 `{"amount_per_share":"10000000","claimed_count":2,"expires_at":1796385542,"refunded":true,"sender":"GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2","share_count":3}`
 
+**Refunds from the app ("Take back" button):** on 2026-12-25 the sender also took back the unclaimed money of
+lifafas `4`, `5`, `6` and `10` in the live app: [`22ad40cc…`](https://stellar.expert/explorer/testnet/tx/22ad40ccf20dda6e07d975eae765431928bad9ef9346eb690975d67f3beb2c7d), [`891908c5…`](https://stellar.expert/explorer/testnet/tx/891908c56559dc5ab15b7192ae8cc0e0d15e5b28c3037788b52fd2c1a2364798), [`7d48e673…`](https://stellar.expert/explorer/testnet/tx/7d48e673937043d3c4d2d61b6f194d0296d707296bc6e96dac4f26f436934a1f), [`5a9930f9…`](https://stellar.expert/explorer/testnet/tx/5a9930f940473a6470094dbc843c88097c37f7fc0118f5ff91afd1d60adf1ec1).
+Details are in "Deliverable 3 — Take back in the live app" below.
+
 ## Deliverable 2 — web app
 
 ### Public testnet app
@@ -361,11 +365,11 @@ fee bump paid by Channels `GCNJB6…35CN` (0.0320070 XLM); no Friendbot used.
 
 Still to do (Rohan, on the deployed app): a sponsored classic claim, a self-paid classic claim
 (`?sponsor=off`), and a sponsored passkey claim on a phone from a WhatsApp link with a brand-new wallet.
-Lifafa `6` closed (2026-12-15T20:46:48Z) before these were run: 3 of 5 shares unclaimed, not refunded yet.
+Lifafa `6` closed (2026-12-15T20:46:48Z) before these were run: 3 of 5 shares unclaimed (taken back on 2026-12-25).
 So lifafa `10` was made for them by `lifafa-dev` (5 shares × 1 USDC, 24 h, `expires_at` `1797721055` =
 2026-12-19T22:57:35Z = 20 Dec 04:27 IST). Claim link: https://lifafa-orcin.vercel.app/l/10
-Lifafa `10` also closed before the checks were run: **0 of 5 shares claimed**, 5 USDC still inside, not refunded
-yet (`get_lifafa(10)` read on 2026-12-25). The three checks move to lifafa `11`.
+Lifafa `10` also closed before the checks were run: **0 of 5 shares claimed**; the 5 USDC were
+taken back on 2026-12-25. The three checks move to lifafa `11`.
 
 | Item | Value | Link |
 |---|---|---|
@@ -442,3 +446,26 @@ here. If it does, use Freighter or xBull." No workaround.
 
 Still to confirm: a real LOBSTR signing attempt (phone app + extension) once the create form exists
 (step 4). Result will be added here.
+
+## Deliverable 3 — end-to-end testnet runs
+
+### Take back in the live app (refund of lifafas `4`, `5`, `6`, `10`), 2026-12-25
+
+Done by Rohan on **https://lifafa-orcin.vercel.app** (build `4b377cb`) with the sender's wallet `lifafa-dev`
+(`GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2`) connected in **Freighter** on testnet: open the
+closed lifafa's link, tap **Take back N USDC**, approve in the wallet. Screenshots of the result pages are kept
+by Rohan (not in this repo).
+
+Verified on chain (Stellar RPC `getTransaction`): each transaction is SUCCESS, its only operation is `refund(<id>)`
+on the Lifafa contract `CC36…YCFV`, its source account is the sender, and its return value is the amount below.
+The sender paid the network fee (the SOW sponsors wallet creation and claims only).
+
+| Lifafa | Claimed before closing | Taken back | Refund tx | Time (UTC), ledger | Fee (XLM) |
+|---|---|---|---|---|---|
+| 4 | 4 of 5 | 1 USDC | [`22ad40ccf20dda6e07d975eae765431928bad9ef9346eb690975d67f3beb2c7d`](https://stellar.expert/explorer/testnet/tx/22ad40ccf20dda6e07d975eae765431928bad9ef9346eb690975d67f3beb2c7d) | 2026-12-25T19:49:59Z, `6440908` | 0.0065190 |
+| 5 | 2 of 3 | 1 USDC | [`891908c56559dc5ab15b7192ae8cc0e0d15e5b28c3037788b52fd2c1a2364798`](https://stellar.expert/explorer/testnet/tx/891908c56559dc5ab15b7192ae8cc0e0d15e5b28c3037788b52fd2c1a2364798) | 2026-12-25T19:52:04Z, `6440933` | 0.0042546 |
+| 6 | 2 of 5 | 3 USDC | [`7d48e673937043d3c4d2d61b6f194d0296d707296bc6e96dac4f26f436934a1f`](https://stellar.expert/explorer/testnet/tx/7d48e673937043d3c4d2d61b6f194d0296d707296bc6e96dac4f26f436934a1f) | 2026-12-25T19:52:34Z, `6440939` | 0.0042546 |
+| 10 | 0 of 5 | 5 USDC | [`5a9930f940473a6470094dbc843c88097c37f7fc0118f5ff91afd1d60adf1ec1`](https://stellar.expert/explorer/testnet/tx/5a9930f940473a6470094dbc843c88097c37f7fc0118f5ff91afd1d60adf1ec1) | 2026-12-25T19:53:44Z, `6440953` | 0.0008516 |
+
+Total taken back: 10 USDC. `lifafa-dev`'s balance went from 2 to **12 USDC**, and `get_lifafa` now shows
+`"refunded":true` for all four.
