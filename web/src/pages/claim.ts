@@ -1,7 +1,7 @@
 // Claim page, opened from a link like /l/<id>.
 // Shows the lifafa (no wallet needed). While it is open: connect a wallet and check if it can claim.
 // New wallets get help: "Get test XLM" and "Add USDC to my wallet" (setupButtons.ts).
-// The festival cover comes from the link (?cover=diwali, covers.ts); unknown or missing = Classic.
+// The festival cover (/l/<id>/diwali) and the greeting (#g=…) come from the link (covers.ts, greeting.ts).
 // When every check passes: a "Claim" button signs in the wallet and sends through Stellar RPC.
 // After it closes with money left: the sender's "Take back" box (takeBackCard.ts).
 // Above it: the "Claim with fingerprint" (passkey wallet) option, from passkeyCard.ts.
@@ -15,17 +15,22 @@ import {
 } from "../claimerCheck";
 import { claimView, formatTimeLeft, type ClaimView } from "../claimView";
 import { config } from "../config";
-import { coverArt, coverFromSearch } from "../covers";
+import { coverCard } from "../coverCard";
+import { coverFromAddress } from "../covers";
 import { mountDebugLine } from "../debugLine";
 import { formatTime, formatUsdc, shortAddress } from "../format";
+import { greetingFromHash } from "../greeting";
 import { feeLine, reportFee, secondSignatureMessage } from "../feeSponsor";
 import {
   claimLifafa,
   contractErrorName,
   getLifafa,
   simulateClaim,
+  type ClaimResult,
   type Lifafa,
 } from "../lifafa";
+import { showPending } from "../pendingTx";
+import { TxNotConfirmedError } from "../sendTx";
 import { showFriendbotButton, showTrustlineButton, type SetupContext } from "../setupButtons";
 import { mountTakeBackCard } from "../takeBackCard";
 import type { ConnectedWallet } from "../wallet";
@@ -42,9 +47,10 @@ export function renderClaim(root: HTMLElement, lifafaId: bigint): void {
 
     <section class="card" id="claim-section" hidden>
       <h2>Claim your share</h2>
-      <h3 class="option-title">Claim with fingerprint</h3>
+      <h3 class="option-title">With your fingerprint or face</h3>
       <div id="passkey-body"></div>
-      <h3 class="option-title">I already have a wallet</h3>
+      <p class="divider"><span>or</span></p>
+      <h3 class="option-title">With a wallet app</h3>
       <div id="wallet-body"></div>
       <p class="warning small" id="claimer-notice" hidden></p>
       <p class="done small" id="claimer-done" hidden></p>
@@ -121,30 +127,33 @@ function draw(card: HTMLElement, lifafaId: bigint, l: Lifafa): ClaimView {
     window.clearInterval(refresher);
   }
 
-  const cover = coverFromSearch(location.search);
-  card.innerHTML = `
-    <div class="cover">${coverArt(cover.id)}</div>
-    <p class="cover-greeting">${cover.greeting}</p>
-    <p class="muted small">Lifafa #<span data-f="id"></span> · from <span data-f="sender"></span></p>
-    <p class="big-amount"><span data-f="amount"></span> USDC <span class="muted">each</span></p>
-    <p class="status" data-f="status"></p>
-    <p class="muted small" data-f="detail"></p>
-    <div data-f="action"></div>
-  `;
-  const f = (name: string) => card.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
-  f("id").textContent = lifafaId.toString();
-  f("sender").textContent = shortAddress(l.sender);
-  f("sender").title = l.sender;
-  f("amount").textContent = formatUsdc(l.amount_per_share);
-
-  const { status, detail } = describe(view, l);
-  f("status").textContent = status;
-  f("detail").textContent = detail;
-  f("status").classList.toggle("status-open", view.kind === "open");
-
-  if (view.kind !== "open") {
-    f("action").innerHTML = `<p class="small"><a href="/">Send your own lifafa</a></p>`;
+  // Build the card once per state; the one-second tick only updates the two lines of text.
+  if (card.dataset.state !== view.kind) {
+    card.dataset.state = view.kind;
+    card.innerHTML = `
+      <div data-f="cover"></div>
+      <p class="muted small">Lifafa #<span data-f="id"></span> · from <span data-f="sender"></span></p>
+      <p class="big-amount"><span data-f="amount"></span> USDC <span class="each">each</span></p>
+      <p class="status" data-f="status"></p>
+      <p class="muted small" data-f="detail"></p>
+      <div data-f="action"></div>
+    `;
+    const put = (name: string) => card.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
+    put("cover").append(coverCard(coverFromAddress(location).id, greetingFromHash(location.hash), true));
+    put("id").textContent = lifafaId.toString();
+    put("sender").textContent = shortAddress(l.sender);
+    put("sender").title = l.sender;
+    put("amount").textContent = formatUsdc(l.amount_per_share);
+    put("status").classList.toggle("status-open", view.kind === "open");
+    if (view.kind !== "open") put("action").innerHTML = `<p class="small"><a href="/">Send your own lifafa</a></p>`;
   }
+  const { status, detail } = describe(view, l);
+  const set = (name: string, text: string) => {
+    const line = card.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
+    if (line.textContent !== text) line.textContent = text;
+  };
+  set("status", status);
+  set("detail", detail);
   return view;
 }
 
@@ -271,7 +280,27 @@ function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigin
   const button = ui.action.querySelector<HTMLButtonElement>('[data-f="go"]')!;
   const err = ui.action.querySelector<HTMLElement>('[data-f="err"]')!;
   button.textContent = label;
+
+  const succeeded = async (result: ClaimResult): Promise<void> => {
+    ui.notice.hidden = true;
+    claimedBy = wallet.address;
+    ui.action.innerHTML = "";
+    ui.line.hidden = true;
+    markDone(ui, wallet, `🎉 You got ${formatUsdc(result.amount)} USDC!`, result.txHash);
+    ui.done.classList.add("done-big");
+    // Who paid the network fee (sponsor, or the user when the sponsor wasn't available).
+    const note = { paidBy: result.paidBy, feeStroops: result.feeStroops, why: result.why } as const;
+    reportFee(note);
+    const fee = document.createElement("span");
+    fee.className = "fee-line";
+    fee.textContent = feeLine(note);
+    ui.done.append(fee);
+    await reloadLifafa(); // updated "X of N left"
+    await walletCard?.refresh(); // updated USDC balance
+  };
+
   button.addEventListener("click", async () => {
+    let signed = false;
     button.disabled = true;
     button.textContent = "Checking your wallet…";
     err.hidden = true;
@@ -287,7 +316,8 @@ function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigin
         wallet.address,
         walletCard.signer(),
         () => {
-          button.textContent = "Sending to testnet…";
+          signed = true;
+          button.textContent = "Sending your share…";
         },
         undefined, // the page's sponsor (feeSponsor.ts)
         (why) => {
@@ -297,26 +327,28 @@ function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigin
           button.textContent = "Approve once more in your wallet…";
         },
       );
-      ui.notice.hidden = true;
-      claimedBy = wallet.address;
-      ui.action.innerHTML = "";
-      ui.line.hidden = true;
-      markDone(ui, wallet, `🎉 You got ${formatUsdc(result.amount)} USDC!`, result.txHash);
-      ui.done.classList.add("done-big");
-      // Who paid the network fee (sponsor, or the user when the sponsor wasn't available).
-      const note = { paidBy: result.paidBy, feeStroops: result.feeStroops, why: result.why } as const;
-      reportFee(note);
-      const fee = document.createElement("span");
-      fee.className = "fee-line";
-      fee.textContent = feeLine(note);
-      ui.done.append(fee);
-      await reloadLifafa(); // updated "X of N left"
-      await walletCard?.refresh(); // updated USDC balance
+      await succeeded(result);
     } catch (e) {
       console.error(e);
+      if (claimedBy === wallet.address) return; // the share arrived; only a re-read failed
+      if (e instanceof TxNotConfirmedError) {
+        // Self-paid and sent, no answer yet: look the same transaction up instead of signing again.
+        ui.notice.hidden = true;
+        ui.line.hidden = true;
+        showPending(ui.action, e, {
+          onConfirmed: (r) => void succeeded({ amount: r.value ?? amount, txHash: r.hash, paidBy: "you", feeStroops: r.feeStroops }),
+          onDidNotHappen: (why) => {
+            showClaimButton(ui, wallet, lifafaId, amount);
+            const line = ui.action.querySelector<HTMLElement>('[data-f="err"]')!;
+            line.textContent = `${why} You can safely try again.`;
+            line.hidden = false;
+          },
+        });
+        return;
+      }
       button.disabled = false;
       button.textContent = label;
-      err.textContent = claimFailureMessage(e);
+      err.textContent = claimFailureMessage(e, signed);
       err.hidden = false;
       if (e instanceof WalletAccountChangedError) await followWallet(ui);
       void reloadLifafa(); // if it closed or ran out, the card shows that now
@@ -367,7 +399,8 @@ function describe(view: ClaimView, l: Lifafa): { status: string; detail: string 
 
 function showProblem(card: HTMLElement, message: string): void {
   card.innerHTML = `
-    <p class="error" data-f="msg"></p>
+    <h1 class="problem-title">This lifafa won't open</h1>
+    <p data-f="msg"></p>
     <p class="small"><a href="/">Go to Lifafa</a></p>
   `;
   card.querySelector<HTMLElement>('[data-f="msg"]')!.textContent = message;

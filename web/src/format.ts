@@ -13,7 +13,7 @@ export function formatUsdc(units: bigint): string {
 
 /** Unix seconds -> readable local date/time. */
 export function formatTime(unixSeconds: bigint | number): string {
-  return new Date(Number(unixSeconds) * 1000).toLocaleString();
+  return new Date(Number(unixSeconds) * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function shortAddress(address: string): string {

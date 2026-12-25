@@ -4,5 +4,56 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run bindings:build && npm run check:testnet && npm run build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/l/:id", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/l/:id/:cover(classic|shagun|birthday|diwali|rakhi|holi|eid|christmas)",
+      "destination": "/c/:cover.html"
+    },
+    {
+      "source": "/l/:id",
+      "has": [
+        {
+          "type": "query",
+          "key": "cover",
+          "value": "(?<cover>classic|shagun|birthday|diwali|rakhi|holi|eid|christmas)"
+        }
+      ],
+      "destination": "/c/:cover.html"
+    },
+    {
+      "source": "/l/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/l/:id/:other",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://stellar.creit.tech; font-src 'self' data:; connect-src 'self' https://soroban-testnet.stellar.org https://friendbot.stellar.org https://horizon-testnet.stellar.org https://channels.openzeppelin.com; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "publickey-credentials-get=(self), publickey-credentials-create=(self), clipboard-write=(self), camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        }
+      ]
+    }
+  ]
 }

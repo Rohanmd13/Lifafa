@@ -13,7 +13,8 @@
     "test": "vitest run",
     "bindings:generate": "stellar contract bindings typescript --network testnet --contract-id CC36252ASJETXEMRK5KDPCIVRG7T3FGIVHSNBNMC7J77HFMWFJTHYCFV --output-dir packages/lifafa --overwrite",
     "bindings:build": "npm --prefix packages/lifafa ci && npm --prefix packages/lifafa run build",
-    "check:testnet": "vitest run src/config.test.ts src/deploy.test.ts"
+    "check:testnet": "vitest run src/config.test.ts src/deploy.test.ts",
+    "brand": "node scripts/make-brand.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.66.0",
@@ -23,6 +24,8 @@
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "^2.8.0",
+    "@fontsource/mukta": "6.0.0",
+    "@fontsource/rozha-one": "6.0.0",
     "@simplewebauthn/browser": "13.3.0",
     "@stellar/freighter-api": "6.0.0",
     "lifafa": "file:packages/lifafa",

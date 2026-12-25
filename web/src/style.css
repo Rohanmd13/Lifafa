@@ -1,147 +1,212 @@
 /* ---------------------------------------------------------------
-   Colours: change ONLY these variables to apply the Lifafa brand.
+   Lifafa colours: maroon, marigold, cream. Change them only here.
+   The logo is not here: it is public/brand/logo.svg.
    --------------------------------------------------------------- */
 :root {
-  --color-bg: #fff8f0;          /* page background */
-  --color-surface: #ffffff;     /* cards */
-  --color-text: #222222;        /* main text */
-  --color-muted: #666666;       /* secondary text */
-  --color-primary: #b3261e;     /* headings, links, buttons */
-  --color-on-primary: #ffffff;  /* text on primary */
-  --color-border: #ead9c6;      /* card borders */
-  --color-error: #b00020;       /* error messages */
-  --color-warning-bg: #fff4d6;  /* warning box background */
-  --color-warning-text: #6b4e00;
-  --color-note-bg: #fbeee6;     /* info box background */
-  --color-ready-bg: #e6f4ea;    /* "you can claim" box */
-  --color-ready-text: #1e5b2f;
-  --color-banner-bg: #b3261e;   /* TESTNET banner */
-  --color-banner-text: #ffffff;
+  --maroon: #7a1730;
+  --maroon-deep: #5a0f22;
+  --marigold: #f5a623;
+  --marigold-soft: #ffe2a8;
+  --cream: #fff6e5;
+  --paper: #fffdf8;             /* cards */
+
+  --color-bg: var(--cream);
+  --color-surface: var(--paper);
+  --color-text: #33151d;
+  --color-muted: #75535b;
+  --color-primary: var(--maroon);
+  --color-on-primary: #fff9ec;
+  --color-border: #efd9b4;
+  --color-error: #a8171b;
+  --color-warning-bg: #ffe9bd;
+  --color-warning-text: #5c3a00;
+  --color-note-bg: #fdf0d9;
+  --color-ready-bg: #e2f1e0;
+  --color-ready-text: #1d5630;
+
+  --display: "Rozha One", Georgia, serif;
+  --body: "Mukta", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --round: 18px;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--body);
+  font-size: 1.0625rem;
+  line-height: 1.45;
   background: var(--color-bg);
   color: var(--color-text);
+  -webkit-text-size-adjust: 100%;
 }
+
+/* ---------- frame: banner, logo, footer ---------- */
 .testnet-banner {
-  background: var(--color-banner-bg);
-  color: var(--color-banner-text);
+  background: var(--maroon);
+  color: var(--color-on-primary);
   text-align: center;
   font-size: 0.85rem;
-  padding: 6px;
   font-weight: 600;
+  padding: 5px 12px;
 }
-main {
+.site-header { text-align: center; padding: 14px 16px 0; }
+.site-header a { display: inline-block; border-radius: 6px; }
+.logo { display: block; height: 40px; width: auto; }
+main { width: 100%; max-width: 480px; margin: 0 auto; padding: 12px 14px 20px; flex: 1; }
+.site-footer {
   max-width: 480px;
   margin: 0 auto;
-  padding: 24px 16px;
+  padding: 8px 22px 32px;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--color-muted);
 }
-h1 { color: var(--color-primary); }
-h2 { font-size: 1.05rem; margin-top: 0; }
-a { color: var(--color-primary); }
+.site-footer p { margin: 0 0 6px; }
+.safety-note strong { color: var(--color-primary); }
+
+/* ---------- text ---------- */
+h1, h2 { color: var(--color-primary); font-family: var(--display); font-weight: 400; line-height: 1.15; }
+h1 { font-size: 2.1rem; margin: 14px 0 8px; text-wrap: balance; }
+h2 { font-size: 1.45rem; margin: 0 0 10px; }
+.problem-title { font-size: 1.7rem; margin: 0 0 8px; }
+.result-title { margin-top: 18px; }
+.lead { margin: 0 0 4px; }
+p { margin: 10px 0; }
+a { color: var(--color-primary); text-underline-offset: 3px; }
 .muted { color: var(--color-muted); }
-.small { font-size: 0.85rem; }
+.small { font-size: 0.9375rem; }
+.center { text-align: center; }
 .error { color: var(--color-error); }
+.link-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; }
+
+/* ---------- cards ---------- */
 .card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 16px;
-  margin-top: 16px;
+  border-radius: var(--round);
+  padding: 18px 16px;
+  margin-top: 14px;
 }
-dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 6px 12px;
-  margin: 0;
-}
-dt { color: var(--color-muted); }
-dd { margin: 0; font-weight: 600; }
+#confirm, #result { scroll-margin-top: 8px; }
+.envelope { text-align: center; }
 
-.btn {
-  display: inline-block;
-  margin-top: 12px;
-  padding: 12px 20px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.btn-secondary {
-  background: transparent;
-  color: var(--color-primary);
-  border: 1px solid var(--color-primary);
-  padding: 8px 16px;
-  font-size: 0.9rem;
-}
-.warning, .note {
-  padding: 8px 12px;
-  border-radius: 8px;
-  overflow-wrap: anywhere;
-}
+dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
+dt { color: var(--color-muted); }
+dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.summary { border-block: 1px solid var(--color-border); padding: 12px 0; margin: 14px 0; }
+
+.warning, .note { padding: 10px 14px; border-radius: 12px; overflow-wrap: anywhere; }
 .warning { background: var(--color-warning-bg); color: var(--color-warning-text); }
 .note { background: var(--color-note-bg); }
 
-label {
-  display: block;
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-block;
+  min-height: 48px;
   margin-top: 12px;
-  margin-bottom: 4px;
-  font-weight: 600;
+  padding: 11px 22px;
+  border: 1.5px solid var(--color-primary);
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: 600 1.0625rem/1.4 var(--body);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation; /* no double-tap zoom on a payment button */
 }
+.btn:hover:not(:disabled) { background: var(--maroon-deep); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { cursor: not-allowed; background: #ead7c2; border-color: #ead7c2; color: #6e4a52; }
+.btn-secondary { background: transparent; color: var(--color-primary); }
+.btn-secondary:hover:not(:disabled) { background: var(--color-note-bg); }
+.btn-wide { display: block; width: 100%; }
+.btn-claim { font-size: 1.2rem; min-height: 56px; }
+.wallet-buttons { display: flex; gap: 0 10px; flex-wrap: wrap; }
+.wallet-buttons .btn { flex: 1 1 auto; }
+:is(a, button, input, select):focus-visible { outline: 3px solid var(--marigold); outline-offset: 2px; }
+
+/* ---------- form ---------- */
+label { display: block; margin: 16px 0 5px; font-weight: 600; }
+label .muted { font-weight: 400; }
 input, select {
   width: 100%;
-  padding: 10px 12px;
-  font-size: 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-surface);
+  min-height: 48px;
+  padding: 10px 14px;
+  font: 400 1.0625rem/1.4 var(--body); /* 16px or more: iPhones zoom in on smaller fields */
+  border: 1.5px solid #cfae8c;
+  border-radius: 12px;
+  background: #ffffff;
   color: var(--color-text);
 }
-input:focus, select:focus { outline: 2px solid var(--color-primary); outline-offset: 1px; }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-wide { width: 100%; }
-.total { font-weight: 600; margin: 16px 0 0; }
-.share-row { display: flex; gap: 8px; align-items: center; }
-.share-row input { flex: 1; }
-.share-row .btn-copy { margin-top: 0; padding: 10px 16px; }
+input::placeholder { color: #8c6b72; }
+.field-help { margin: 5px 0 0; }
+.total { font-weight: 600; margin: 18px 0 0; }
+.share-link { text-align: center; background: var(--color-note-bg); }
 
-.envelope { text-align: center; border-top: 6px solid var(--color-primary); }
-.big-amount { font-size: 2.2rem; font-weight: 700; margin: 8px 0; color: var(--color-primary); }
-.big-amount .muted { font-size: 1.1rem; font-weight: 400; }
-.status { font-weight: 600; margin: 8px 0 4px; }
-.status-open { color: var(--color-text); }
+/* ---------- a lifafa's front: cover + greeting ribbon (coverCard.ts) ---------- */
+.cover { overflow: hidden; border-radius: 12px; }
+.cover-art { display: block; width: 100%; height: auto; aspect-ratio: 400 / 210; }
+.cover-greeting {
+  position: relative;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: -20px auto 0;
+  padding: 8px 20px 9px;
+  background: var(--cream);
+  border: 2px solid var(--marigold);
+  border-radius: 12px;
+  font: 400 1.35rem/1.2 var(--display);
+  text-align: center;
+  color: var(--color-primary);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.greeting-note { margin: 6px 0 0; font-size: 0.8125rem; text-align: center; color: var(--color-muted); }
 
-.claimer-status { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; font-weight: 600; }
-.claimer-muted { color: var(--color-muted); font-weight: 400; padding-left: 0; }
+.cover-picker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 8px; margin: 16px 0 0; padding: 0; border: 0; }
+.cover-picker legend { font-weight: 600; margin-bottom: 5px; padding: 0; }
+.cover-option { position: relative; margin: 0; font-weight: 400; cursor: pointer; }
+.cover-option input { position: absolute; inset: 0; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.cover-thumb { display: block; overflow: hidden; border-radius: 9px; box-shadow: 0 0 0 1px var(--color-border); }
+.cover-thumb .cover-art { aspect-ratio: 4 / 3; height: 100%; }
+.cover-option input:checked + .cover-thumb { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--maroon); }
+.cover-option input:focus-visible + .cover-thumb { outline: 3px solid var(--marigold); outline-offset: 5px; }
+.cover-name { display: block; text-align: center; font-size: 0.8125rem; line-height: 1.2; margin-top: 6px; }
+.cover-option input:checked ~ .cover-name { font-weight: 700; color: var(--color-primary); }
+
+/* ---------- claim page ---------- */
+.big-amount { font: 400 3rem/1 var(--display); margin: 14px 0 6px; color: var(--color-primary); text-align: center; }
+.big-amount .each { font: 400 1.15rem/1 var(--body); color: var(--color-muted); }
+.status { font-weight: 700; margin: 12px 0 2px; }
+.option-title { font: 700 1.0625rem/1.3 var(--body); margin: 4px 0; }
+.divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 12px; color: var(--color-muted); }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--color-border); }
+
+.claimer-status { margin: 14px 0 0; padding: 11px 14px; border-radius: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.claimer-muted { color: var(--color-muted); font-weight: 400; padding-inline: 0; }
 .claimer-ready { background: var(--color-ready-bg); color: var(--color-ready-text); }
 .claimer-blocked { background: var(--color-warning-bg); color: var(--color-warning-text); }
-.done { margin: 12px 0 0; color: var(--color-ready-text); font-weight: 600; }
-.done-big { font-size: 1.25rem; text-align: center; }
-.btn-claim { font-size: 1.15rem; padding: 14px 20px; }
-.wallet-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
-a.btn { text-decoration: none; }
-.link-copy { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; font-size: 0.85rem; }
-.debug-line { overflow-wrap: anywhere; }
-.option-title { font-size: 1rem; margin: 16px 0 6px; }
-.fee-line { display: block; margin-top: 6px; font-size: 0.85rem; font-weight: 400; color: var(--color-muted); }
+.done { margin: 14px 0 0; color: var(--color-ready-text); font-weight: 600; }
+.done-big {
+  padding: 18px 14px;
+  border-radius: 14px;
+  background: var(--color-ready-bg);
+  font: 400 1.6rem/1.25 var(--display);
+  text-align: center;
+}
+.done-big a { display: block; margin-top: 8px; font: 600 1rem/1.4 var(--body); color: inherit; }
+.fee-line { display: block; margin-top: 6px; font: 400 0.9375rem/1.4 var(--body); color: var(--color-ready-text); }
+.link-copy { margin-top: 10px; }
+.debug-line { overflow-wrap: anywhere; font-size: 0.8125rem; }
 
-/* Festival covers (covers.ts) */
-.cover { overflow: hidden; border-radius: 10px; }
-.cover-art { display: block; width: 100%; aspect-ratio: 5 / 2; }
-.cover-greeting { margin: 12px 0 4px; font-size: 1.2rem; font-weight: 700; color: var(--color-primary); }
-.cover-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
-.cover-picker legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
-.cover-option { position: relative; margin: 0; font-weight: 400; cursor: pointer; }
-.cover-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.cover-thumb { display: block; overflow: hidden; border: 3px solid transparent; border-radius: 10px; }
-.cover-thumb .cover-art { border-radius: 6px; }
-.cover-option input:checked + .cover-thumb { border-color: var(--color-primary); }
-.cover-option input:focus-visible + .cover-thumb { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.cover-option input:checked ~ .cover-name { font-weight: 700; }
-.cover-name { display: block; text-align: center; font-size: 0.8rem; margin-top: 2px; }
+/* The cover opens like an envelope once, unless the person prefers less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .envelope .cover { animation: open 0.5s ease-out; }
+  @keyframes open { from { opacity: 0; transform: translateY(10px); } }
+}

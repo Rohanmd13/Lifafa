@@ -31,7 +31,7 @@ type Failure = { errorName?: string; promptMs?: number };
 
 export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions = {}): void {
   const info = detectBrowser(navigator.userAgent);
-  const href = location.href.split("#")[0];
+  const href = location.href; // with the greeting, which is after the "#"
   const browserName = info.os === "android" ? "Chrome" : info.os === "ios" ? "Safari" : "Chrome or Safari";
   const faceId = info.os === "ios" ? "Face ID" : "fingerprint";
   /** Set by "Try Face ID anyway": show the normal buttons even where the user agent says "blocked". */

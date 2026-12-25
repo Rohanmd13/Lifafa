@@ -1,0 +1,20 @@
+{
+  "name": "Lifafa (testnet)",
+  "short_name": "Lifafa",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#fff6e5",
+  "theme_color": "#7a1730",
+  "icons": [
+    {
+      "src": "/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

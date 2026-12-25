@@ -5,7 +5,9 @@
 import { config } from "./config";
 import { feeLine, reportFee } from "./feeSponsor";
 import { formatUsdc } from "./format";
-import { refundLifafa, simulateRefund } from "./lifafa";
+import { refundLifafa, simulateRefund, type RefundResult } from "./lifafa";
+import { showPending } from "./pendingTx";
+import { TxNotConfirmedError } from "./sendTx";
 import {
   checkTakeBack,
   takeBackFailureMessage,
@@ -98,6 +100,16 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
       err.hidden = false;
     };
     button.textContent = label;
+    const succeeded = async (result: RefundResult): Promise<void> => {
+      finished = true;
+      run++;
+      action.innerHTML = "";
+      line.hidden = true;
+      f("intro").hidden = true;
+      showDone(result);
+      await onChanged(); // the page now says "taken back"
+      await card.refresh(); // new USDC balance
+    };
     button.addEventListener("click", async () => {
       button.disabled = true;
       button.textContent = "Checking your wallet…";
@@ -110,17 +122,21 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
           signed = true;
           button.textContent = "Sending to testnet…";
         });
-        finished = true;
-        run++;
-        action.innerHTML = "";
-        line.hidden = true;
-        f("intro").hidden = true;
-        showDone(result);
-        await onChanged(); // the page now says "taken back"
-        await card.refresh(); // new USDC balance
+        await succeeded(result);
       } catch (e) {
         console.error(e);
         if (finished) return; // the money is back; only a re-read failed
+        if (e instanceof TxNotConfirmedError) {
+          showPending(action, e, {
+            onConfirmed: (r) => void succeeded({ amount: r.value ?? amount, txHash: r.hash, feeStroops: r.feeStroops }),
+            onDidNotHappen: (why) => {
+              showButton(amount);
+              err.textContent = `${why} Your money is still in the lifafa, so you can safely try again.`;
+              err.hidden = false;
+            },
+          });
+          return;
+        }
         if (e instanceof WalletAccountChangedError) await card.confirmAccount(); // show the new account
         fail(takeBackFailureMessage(e, signed));
         void onChanged();

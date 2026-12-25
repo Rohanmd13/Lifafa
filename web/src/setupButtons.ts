@@ -3,6 +3,7 @@
 //   - "Add USDC to my wallet" (a one-time USDC trustline, signed in the wallet)
 import { errorText, isUserRejection } from "./lifafa";
 import { addUsdcTrustline, fundWithFriendbot } from "./onboarding";
+import { TxDidNotHappenError, TxNotConfirmedError } from "./sendTx";
 import type { ConnectedWallet } from "./wallet";
 import type { WalletCard } from "./walletCard";
 import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "./walletSync";
@@ -89,7 +90,11 @@ export function showTrustlineButton(ctx: SetupContext): void {
           ? WALLET_CHANGED_MESSAGE
           : isUserRejection(e)
             ? "You cancelled in your wallet. Nothing was sent."
-            : `Could not add USDC. Nothing was changed. (${errorText(e).slice(0, 160)})`,
+            : e instanceof TxNotConfirmedError
+              ? "Sent, but the network has not confirmed it yet. Wait a minute, then reload the page to see if USDC was added."
+              : e instanceof TxDidNotHappenError
+                ? `${e.message} Nothing was changed, so you can safely try again.`
+                : `Could not add USDC. (${errorText(e).slice(0, 160)})`,
       );
       if (e instanceof WalletAccountChangedError) await ctx.followWallet();
     }

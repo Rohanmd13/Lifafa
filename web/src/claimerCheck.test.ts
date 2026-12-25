@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TxDidNotHappenError } from "./sendTx";
 import { WalletAccountChangedError } from "./walletSync";
 import { checkBeforeDryRun, claimerMessage, claimFailureMessage, statusFromDryRun } from "./claimerCheck";
 
@@ -62,5 +63,11 @@ describe("claimFailureMessage", () => {
     expect(claimFailureMessage(err(9))).toMatch(/You sent this lifafa/);
     expect(claimFailureMessage(new WalletAccountChangedError())).toMatch(/different account or network, so nothing was signed/);
     expect(claimFailureMessage(new Error("timeout"))).toBe("Could not claim. Nothing was sent. Please try again. (timeout)");
+  });
+  it("after signing it never says nothing was sent", () => {
+    for (const e of [new Error("timeout"), new Error("User rejected"), err(8), new TxDidNotHappenError("It took too long, so it expired.")]) {
+      expect(claimFailureMessage(e, true)).not.toMatch(/nothing was sent/i);
+    }
+    expect(claimFailureMessage(new Error("timeout"), true)).toMatch(/Reload the page/);
   });
 });

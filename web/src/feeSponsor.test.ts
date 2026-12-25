@@ -177,8 +177,9 @@ describe("classic fallback: the second signature is always explained", () => {
     expect(sponsorReason("Channels: POOL_CAPACITY – x")).toBe("it is busy right now");
     expect(sponsorReason("Channels: HTTP 401 – Unauthorized")).toBe("it couldn't take this one right now");
     expect(secondSignatureMessage("Channels: POOL_CAPACITY")).toBe(
-      "Lifafa's fee sponsor couldn't send your claim: it is busy right now. Nothing was sent. " +
-        "Your wallet will ask you to approve once more; this time you pay the small network fee yourself (usually under 0.01 XLM).",
+      "Lifafa's fee sponsor couldn't send your claim: it is busy right now. " +
+        "Your wallet will ask you to approve once more; this time you pay the small network fee yourself (usually under 0.01 XLM). " +
+        "Approving again is safe: each wallet gets one share only.",
     );
   });
 });

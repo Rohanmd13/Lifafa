@@ -1,9 +1,11 @@
 // Very small path router: one index.html, the URL path decides the page.
 //   /         -> create page
-//   /l/<id>   -> claim page for lifafa <id> (id is a whole number)
+//   /l/<id>          -> claim page for lifafa <id> (id is a whole number)
+//   /l/<id>/<cover>  -> the same, with a festival cover (covers.ts; an unknown one shows Classic)
 //   anything else -> not found
 
 import { DEFAULT_COVER, type CoverId } from "./covers";
+import { greetingHash } from "./greeting";
 
 export type Route =
   | { page: "create" }
@@ -18,7 +20,7 @@ export function parseRoute(pathname: string): Route {
     return { page: "create" };
   }
 
-  const match = /^\/l\/(\d{1,20})$/.exec(path);
+  const match = /^\/l\/(\d{1,20})(?:\/[A-Za-z0-9-]{1,30})?$/.exec(path);
   if (match) {
     const id = BigInt(match[1]);
     // Lifafa ids are u64 in the contract.
@@ -37,13 +39,15 @@ export function claimPath(lifafaId: bigint | number): string {
 /**
  * The full link to share: the address of the site this page is running on + /l/<id>.
  * On Vercel that is the live site (e.g. https://lifafa.vercel.app/l/7); on your computer, the dev server.
- * Never hard-code a domain here. The festival cover goes in the link (?cover=diwali); Classic needs none.
+ * Never hard-code a domain here. The festival cover goes in the path (/l/7/diwali;
+ * Classic needs none) and the greeting after "#", which browsers never send to a server (greeting.ts).
  */
 export function shareLink(
   lifafaId: bigint | number,
   origin: string = window.location.origin,
   cover: CoverId = DEFAULT_COVER,
+  greeting = "",
 ): string {
-  const query = cover === DEFAULT_COVER ? "" : `?cover=${cover}`;
-  return `${origin.replace(/\/$/, "")}${claimPath(lifafaId)}${query}`;
+  const coverPart = cover === DEFAULT_COVER ? "" : `/${cover}`;
+  return `${origin.replace(/\/$/, "")}${claimPath(lifafaId)}${coverPart}${greetingHash(greeting)}`;
 }
