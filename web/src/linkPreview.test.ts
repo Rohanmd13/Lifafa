@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { OG_PLACEHOLDER, previewTags, siteOrigin } from "../linkPreview";
 import { config } from "./config";
 import { COVERS } from "./covers";
@@ -70,6 +70,14 @@ describe("security headers", () => {
 
 describe("brand files", () => {
   it("logo and icons all live in public/brand", () => {
-    for (const f of ["logo.svg", "favicon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"]) expect(existsSync(`public/brand/${f}`), f).toBe(true);
+    for (const f of ["logo.svg", "logo-stacked.svg", "logo-on-maroon.svg", "favicon.svg"]) {
+      const svg = readFileSync(`public/brand/${f}`, "utf8");
+      expect(svg, f).not.toMatch(/<text|font-family|<image|<script|href=/); // lettering is drawn as paths
+    }
+    const sizes = { "favicon-16": [16, 16], "favicon-32": [32, 32], "favicon-48": [48, 48], "apple-touch-icon": [180, 180], "icon-192": [192, 192], "icon-512": [512, 512], "x-profile": [400, 400], "x-banner": [1500, 500] };
+    for (const [f, size] of Object.entries(sizes)) {
+      const png = readFileSync(`public/brand/${f}.png`);
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)], f).toEqual(size);
+    }
   });
 });

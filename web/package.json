@@ -17,6 +17,7 @@
     "brand": "node scripts/make-brand.mjs"
   },
   "devDependencies": {
+    "@fontsource/merienda": "6.0.0",
     "playwright-core": "^1.66.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
@@ -28,6 +29,7 @@
     "@fontsource/rozha-one": "6.0.0",
     "@simplewebauthn/browser": "13.3.0",
     "@stellar/freighter-api": "6.0.0",
+    "@vercel/analytics": "2.0.1",
     "lifafa": "file:packages/lifafa",
     "smart-account-kit": "0.11.1"
   },

@@ -3,11 +3,11 @@
    The logo is not here: it is public/brand/logo.svg.
    --------------------------------------------------------------- */
 :root {
-  --maroon: #7a1730;
-  --maroon-deep: #5a0f22;
+  --maroon: #7a1f2b;
+  --maroon-deep: #5c131e;
   --marigold: #f5a623;
   --marigold-soft: #ffe2a8;
-  --cream: #fff6e5;
+  --cream: #fbf3e4;
   --paper: #fffdf8;             /* cards */
 
   --color-bg: var(--cream);

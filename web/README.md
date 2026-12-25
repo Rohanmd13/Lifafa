@@ -17,6 +17,9 @@ When hosted, `vercel.json` sends each path to a ready-made HTML file (see "Link 
 
 ## Deploy (Vercel, testnet only)
 
+Visits are counted with Vercel Web Analytics (`src/analytics.ts`): switch it on once in the Vercel dashboard
+(project → **Analytics** → **Enable**). Until then the browser console shows one harmless "failed to load" line.
+
 The app is a static site: Vercel only serves the built files. No backend, no database, no secrets,
 no environment variables.
 
@@ -60,8 +63,10 @@ error (e.g. `Error(Contract, #5)` = `NotFound`).
 
 The logo and icons are used only from `public/brand/`. To change them everywhere:
 
-1. Replace `public/brand/logo.svg` (wordmark, on a light background) and `public/brand/favicon.svg` (square icon).
-2. Run this (needs Google Chrome). It remakes the app icons and the eight link-preview pictures:
+1. Replace the SVG files: `logo.svg` (horizontal), `logo-stacked.svg`, `logo-on-maroon.svg` (for dark backgrounds) and
+   `favicon.svg` (icon). The lettering is Merienda ExtraBold (SIL Open Font License) turned into paths.
+2. Run this (needs Google Chrome). It remakes the browser and app icons, the X profile picture and banner
+   (`x-profile.png`, `x-banner.png`) and the eight link-preview pictures:
 
 ```powershell
 cd C:\dev\lifafa\web

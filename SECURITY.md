@@ -20,7 +20,7 @@ fingerprint or face. Anyone who asks for a secret key or recovery phrase is tryi
   as coming from the link.
 - **Browser:** only our own scripts may run, only the testnet services we use may be contacted, and other sites
   can't put Lifafa inside their page (`web/vercel.json`).
-- **Data:** no server, no database, no names or phone numbers. The browser keeps which wallet you use and, until a
+- **Data:** no server of ours, no database, no names or phone numbers. The browser keeps which wallet you use and, until a
   new lifafa is confirmed, its transaction hash, total and cover.
 
 ## Outside hosts
@@ -35,12 +35,18 @@ else is blocked by the browser.
 | `friendbot.stellar.org` | Free test XLM | `connect-src` |
 | `channels.openzeppelin.com` | Fee sponsor (testnet) | `connect-src` |
 | `stellar.creit.tech` | Wallet icons in "Connect wallet" (pictures only) | `img-src` |
+| Our own address, `/_vercel/insights/` | Vercel Web Analytics: visit counts | `script-src` and `connect-src` `'self'` |
 | `wallet.xbull.app` | xBull web wallet, in its own window | Not needed: a separate window has its own rules |
 
 Freighter/Varial and LOBSTR are browser extensions and contact no host from our page. Links to `stellar.expert`,
 `xbull.app`, `varialwallet.com`, `lobstr.co` and `stellarwalletskit.dev` only open when tapped. Fonts come from our
 own site: Google Fonts is not used. The libraries also contain addresses the app never calls (Mercury's indexer,
 Stellar's Mainnet Horizon); these are blocked.
+
+**Visit counts (Vercel Web Analytics).** No cookies, and nothing that names a person. Vercel sees the kind of page (home,
+claim page or other), the site you came from, and the general country, browser and device type. Its script would normally
+send the full address; `web/src/analytics.ts` removes the lifafa number, cover, options and greeting first. Wallet
+addresses and amounts are never sent. The script comes from our own address, so the security rules did not need loosening.
 
 Passkeys: `Permissions-Policy` allows `publickey-credentials-get` and `publickey-credentials-create` for our own
 address, which on the live site is `lifafa-orcin.vercel.app`.
