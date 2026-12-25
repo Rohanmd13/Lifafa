@@ -21,12 +21,22 @@
   <body>
     <div class="testnet-banner">TESTNET ONLY: no real money</div>
     <header class="site-header">
-      <a href="/" aria-label="Lifafa home"><img class="logo" src="/brand/logo.svg" alt="Lifafa" width="143" height="40" /></a>
+      <a class="home-link" href="/" aria-label="Lifafa home"><img class="logo" src="/brand/logo.svg" alt="Lifafa" width="143" height="40" /></a>
+      <nav aria-label="Main">
+        <a href="/#how">How it works</a>
+        <a href="/#safety">Safety</a>
+      </nav>
+      <a class="btn" id="header-wallet" href="/#send">Connect wallet</a>
     </header>
     <main id="app"></main>
     <footer class="site-footer">
       <p class="safety-note"><strong>Lifafa never asks for your secret key or recovery phrase.</strong> You only approve in your own wallet, or with your fingerprint or face.</p>
       <p>Test version on Stellar testnet. Not audited. No real money.</p>
+      <p class="footer-links">
+        <a href="https://github.com/Rohanmd13/Lifafa" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://stellar.expert/explorer/testnet/contract/CC36252ASJETXEMRK5KDPCIVRG7T3FGIVHSNBNMC7J77HFMWFJTHYCFV" target="_blank" rel="noopener">Contract</a>
+        <span>X (coming soon)</span>
+      </p>
     </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>

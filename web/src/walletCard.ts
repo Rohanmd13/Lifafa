@@ -7,7 +7,9 @@
 //   - Before every signature, confirmAccount() asks again; the signer also verifies the signature.
 import { config } from "./config";
 import { formatUsdc, shortAddress } from "./format";
+import { wireHeaderWallet } from "./headerWallet";
 import type { SignTransaction } from "./lifafa";
+import { skeleton } from "./loading";
 import { getUsdcStatus, type UsdcStatus } from "./usdc";
 import {
   connectWallet,
@@ -72,7 +74,7 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
       <dl>
         <dt>Wallet</dt><dd data-f="name"></dd>
         <dt>Address</dt><dd><a data-f="address" target="_blank" rel="noopener"></a></dd>
-        <dt>Test USDC</dt><dd data-f="balance" class="muted">Checking…</dd>
+        <dt>Test USDC</dt><dd data-f="balance" class="muted"></dd>
       </dl>
       <p class="warning small" data-f="network-note" hidden></p>
       <div class="wallet-buttons">
@@ -82,7 +84,9 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
     `;
     const f = (name: string) => box.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
 
+    f("balance").append(skeleton("Checking…", 1));
     f("name").textContent = wallet.walletName;
+    wireHeaderWallet(box, wallet.address);
     const link = f("address") as HTMLAnchorElement;
     link.textContent = shortAddress(wallet.address);
     link.title = wallet.address;
@@ -209,6 +213,7 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
       <button type="button" class="btn" data-f="connect">Connect wallet</button>
       <p class="error small" data-f="connect-error" hidden></p>
     `;
+    wireHeaderWallet(box);
     const errorLine = box.querySelector<HTMLElement>('[data-f="connect-error"]')!;
     if (error) {
       errorLine.textContent = error;
@@ -244,7 +249,7 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
   };
 
   // Start: reuse a wallet connected earlier in this browser, else show the Connect button.
-  box.innerHTML = `<p class="muted small">Checking for a connected wallet…</p>`;
+  box.replaceChildren(skeleton("Checking for a connected wallet…"));
   void restoreWallet().then((saved) => {
     if (saved) {
       connected(saved);

@@ -7,6 +7,7 @@ Every push to `main` goes live at https://lifafa-orcin.vercel.app.
 
 - [ ] The last commit on `ui-polish` has a green Vercel check on GitHub.
 - [ ] On the preview, with real wallets: create a small lifafa, claim it from a second wallet, and (after it closes) Take back.
+- [ ] In Vercel: project → **Analytics** → **Enable** (visit counts; without it only one harmless console line shows).
 - [ ] Merge with a **merge commit**, so one command can undo it (not "Squash", not "Rebase"):
 
 ```powershell
@@ -59,6 +60,7 @@ foreach ($p in "/l/11/diwali", "/l/11?cover=diwali", "/l/11") { $p; curl.exe -s 
 
 ### 4. On phones, with a NEW lifafa (create page → cover + greeting → check the summary → share)
 
+- [ ] **Home page** on a laptop and a phone: "Send a lifafa" leads to the form, and the preview follows what you type.
 - [ ] **WhatsApp:** paste the new link in a chat. The cover picture shows. Use a link never sent before: WhatsApp
   remembers old previews. The greeting is not in the preview (expected).
 - [ ] **Telegram:** the same.

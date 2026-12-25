@@ -1,7 +1,7 @@
 // Claim page, opened from a link like /l/<id>.
 // Shows the lifafa (no wallet needed). While it is open: connect a wallet and check if it can claim.
 // New wallets get help: "Get test XLM" and "Add USDC to my wallet" (setupButtons.ts).
-// The festival cover (/l/<id>/diwali) and the greeting (#g=…) come from the link (covers.ts, greeting.ts).
+// The cover and greeting come from the link and are already drawn (claimShell.ts).
 // When every check passes: a "Claim" button signs in the wallet and sends through Stellar RPC.
 // After it closes with money left: the sender's "Take back" box (takeBackCard.ts).
 // Above it: the "Claim with fingerprint" (passkey wallet) option, from passkeyCard.ts.
@@ -15,11 +15,8 @@ import {
 } from "../claimerCheck";
 import { claimView, formatTimeLeft, type ClaimView } from "../claimView";
 import { config } from "../config";
-import { coverCard } from "../coverCard";
-import { coverFromAddress } from "../covers";
 import { mountDebugLine } from "../debugLine";
 import { formatTime, formatUsdc, shortAddress } from "../format";
-import { greetingFromHash } from "../greeting";
 import { feeLine, reportFee, secondSignatureMessage } from "../feeSponsor";
 import {
   claimLifafa,
@@ -29,7 +26,9 @@ import {
   type ClaimResult,
   type Lifafa,
 } from "../lifafa";
+import { setBusy, skeleton } from "../loading";
 import { showPending } from "../pendingTx";
+import { celebration } from "../scenes";
 import { TxNotConfirmedError } from "../sendTx";
 import { showFriendbotButton, showTrustlineButton, type SetupContext } from "../setupButtons";
 import { mountTakeBackCard } from "../takeBackCard";
@@ -39,29 +38,9 @@ import { mountWalletCard, type WalletCard, type WalletState } from "../walletCar
 
 const REFRESH_MS = 20_000; // re-read shares left while the lifafa is open
 
+/** Fills in the page that claimShell.ts has already drawn. */
 export function renderClaim(root: HTMLElement, lifafaId: bigint): void {
-  root.innerHTML = `
-    <section class="card envelope" id="lifafa-card">
-      <p class="muted">Reading lifafa #<span data-f="id"></span> from testnet…</p>
-    </section>
-
-    <section class="card" id="claim-section" hidden>
-      <h2>Claim your share</h2>
-      <h3 class="option-title">With your fingerprint or face</h3>
-      <div id="passkey-body"></div>
-      <p class="divider"><span>or</span></p>
-      <h3 class="option-title">With a wallet app</h3>
-      <div id="wallet-body"></div>
-      <p class="warning small" id="claimer-notice" hidden></p>
-      <p class="done small" id="claimer-done" hidden></p>
-      <p class="claimer-status" id="claimer-status" hidden></p>
-      <div id="claimer-action"></div>
-    </section>
-
-    <section class="card" id="takeback-section" hidden></section>
-  `;
-  root.querySelector<HTMLElement>('[data-f="id"]')!.textContent = lifafaId.toString();
-  mountDebugLine(root); // only with ?debug=1
+  mountDebugLine(root.querySelector<HTMLElement>(".claim-side")!); // only with ?debug=1
   void load(root, lifafaId);
 }
 
@@ -131,7 +110,6 @@ function draw(card: HTMLElement, lifafaId: bigint, l: Lifafa): ClaimView {
   if (card.dataset.state !== view.kind) {
     card.dataset.state = view.kind;
     card.innerHTML = `
-      <div data-f="cover"></div>
       <p class="muted small">Lifafa #<span data-f="id"></span> · from <span data-f="sender"></span></p>
       <p class="big-amount"><span data-f="amount"></span> USDC <span class="each">each</span></p>
       <p class="status" data-f="status"></p>
@@ -139,13 +117,12 @@ function draw(card: HTMLElement, lifafaId: bigint, l: Lifafa): ClaimView {
       <div data-f="action"></div>
     `;
     const put = (name: string) => card.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
-    put("cover").append(coverCard(coverFromAddress(location).id, greetingFromHash(location.hash), true));
     put("id").textContent = lifafaId.toString();
     put("sender").textContent = shortAddress(l.sender);
     put("sender").title = l.sender;
     put("amount").textContent = formatUsdc(l.amount_per_share);
     put("status").classList.toggle("status-open", view.kind === "open");
-    if (view.kind !== "open") put("action").innerHTML = `<p class="small"><a href="/">Send your own lifafa</a></p>`;
+    if (view.kind !== "open") put("action").innerHTML = `<a class="btn btn-secondary" href="/">Send your own lifafa</a>`;
   }
   const { status, detail } = describe(view, l);
   const set = (name: string, text: string) => {
@@ -288,6 +265,7 @@ function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigin
     ui.line.hidden = true;
     markDone(ui, wallet, `🎉 You got ${formatUsdc(result.amount)} USDC!`, result.txHash);
     ui.done.classList.add("done-big");
+    ui.done.insertAdjacentHTML("afterbegin", celebration("claim"));
     // Who paid the network fee (sponsor, or the user when the sponsor wasn't available).
     const note = { paidBy: result.paidBy, feeStroops: result.feeStroops, why: result.why } as const;
     reportFee(note);
@@ -302,10 +280,12 @@ function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigin
   button.addEventListener("click", async () => {
     let signed = false;
     button.disabled = true;
+    setBusy(button, true);
     button.textContent = "Checking your wallet…";
     err.hidden = true;
     if (!(await readyToSign(ui)) || !walletCard) {
       button.disabled = false;
+      setBusy(button, false);
       button.textContent = label;
       return;
     }
@@ -347,6 +327,7 @@ function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigin
         return;
       }
       button.disabled = false;
+      setBusy(button, false);
       button.textContent = label;
       err.textContent = claimFailureMessage(e, signed);
       err.hidden = false;
@@ -372,7 +353,8 @@ function markDone(ui: ClaimerUi, wallet: ConnectedWallet, text: string, txHash?:
 }
 
 function show(line: HTMLElement, text: string, tone: "muted" | "ready" | "blocked"): void {
-  line.textContent = text;
+  if (tone === "muted") line.replaceChildren(skeleton(text, 1));
+  else line.textContent = text;
   line.className = `claimer-status claimer-${tone}`;
   line.hidden = false;
 }
@@ -398,10 +380,11 @@ function describe(view: ClaimView, l: Lifafa): { status: string; detail: string 
 }
 
 function showProblem(card: HTMLElement, message: string): void {
+  card.closest<HTMLElement>(".claim-grid")!.dataset.problem = ""; // no cover for a lifafa that isn't there
   card.innerHTML = `
     <h1 class="problem-title">This lifafa won't open</h1>
     <p data-f="msg"></p>
-    <p class="small"><a href="/">Go to Lifafa</a></p>
+    <p><a class="btn" href="/">Go to Lifafa</a></p>
   `;
   card.querySelector<HTMLElement>('[data-f="msg"]')!.textContent = message;
 }

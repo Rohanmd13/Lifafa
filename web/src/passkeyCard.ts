@@ -17,8 +17,10 @@ import { config } from "./config";
 import { noteDebugError } from "./debugLine";
 import { feeLine, reportFee } from "./feeSponsor";
 import { formatUsdc, shortAddress } from "./format";
+import { setBusy, skeleton } from "./loading";
 import { claimWithPasskey } from "./passkeyClaim";
 import { passkeyWallets, passkeysSupported, type PasskeyOutcome, type PasskeyWallet } from "./passkeyWallet";
+import { celebration } from "./scenes";
 
 export interface PasskeyCardOptions {
   /** The lifafa on this page. Without it the box only shows the wallet (no claim button). */
@@ -122,7 +124,7 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
   const showClaim = (area: HTMLElement, lifafaId: bigint, wallet: PasskeyWallet): void => {
     area.innerHTML = `
       <button type="button" class="btn btn-claim btn-wide" data-f="go">Claim my share</button>
-      <p class="muted small" data-f="busy" hidden>Follow the fingerprint / Face ID prompt. Then your share is sent (about 10 seconds)…</p>
+      <p class="muted small busy-line" data-f="busy" role="status" hidden>Follow the fingerprint / Face ID prompt. Then your share is sent (about 10 seconds)…</p>
       <p class="warning small" data-f="msg" hidden></p>
       <div data-f="hint-area" hidden></div>
     `;
@@ -132,11 +134,13 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
     const hintArea = area.querySelector<HTMLElement>('[data-f="hint-area"]')!;
     go.addEventListener("click", async () => {
       go.disabled = true;
+      setBusy(go, true);
       msg.hidden = true;
       hintArea.hidden = true;
       busy.hidden = false;
       const out = await claimWithPasskey(lifafaId);
       busy.hidden = true;
+      setBusy(go, false);
       if (!out.ok) {
         if (handleFailure(out, () => showWallet(wallet), hintArea)) return;
         msg.textContent = out.message;
@@ -147,7 +151,7 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
         return;
       }
       area.innerHTML = `
-        <p class="done done-big">🎉 <span data-f="amount"></span> USDC received!</p>
+        <p class="done done-big">${celebration("claim")}🎉 <span data-f="amount"></span> USDC received!</p>
         <p class="small"><a data-f="tx" target="_blank" rel="noopener">See the transaction on stellar.expert (testnet) ↗</a></p>
         <p class="muted small" data-f="bal" hidden></p>
         <p class="muted small" data-f="fee" hidden></p>
@@ -180,7 +184,7 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
         <button type="button" class="btn" data-f="create">I'm new: make a wallet</button>
         <button type="button" class="btn btn-secondary" data-f="reconnect">I already have a Lifafa wallet</button>
       </div>
-      <p class="muted small" data-f="busy" hidden></p>
+      <p class="muted small busy-line" data-f="busy" role="status" hidden></p>
       <p class="warning small" data-f="msg" hidden></p>
       <div data-f="hint-area" hidden></div>
     `;
@@ -219,6 +223,6 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
   // Start. In an iPhone app's built-in browser (by user agent), Face ID never appears: say so straight away.
   if (passkeysBlockedHere(info)) return showOpenElsewhere(() => showChoices());
   // Otherwise reopen the wallet this browser used last (no prompt), else show the two buttons.
-  box.innerHTML = `<p class="muted small">Checking for a fingerprint wallet…</p>`;
+  box.replaceChildren(skeleton("Checking for a fingerprint wallet…"));
   void passkeyWallets.restore().then((wallet) => (wallet ? showWallet(wallet) : showChoices()));
 }

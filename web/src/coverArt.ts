@@ -13,45 +13,45 @@ const H = ART_HEIGHT;
 
 // ---------- drawing helpers ----------
 
-const n1 = (v: number) => String(Math.round(v * 10) / 10);
-const circle = (x: number, y: number, r: number, fill: string, extra = "") =>
+export const n1 = (v: number) => String(Math.round(v * 10) / 10);
+export const circle = (x: number, y: number, r: number, fill: string, extra = "") =>
   `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="${fill}" ${extra}/>`;
-const oval = (x: number, y: number, rx: number, ry: number, fill: string, extra = "") =>
+export const oval = (x: number, y: number, rx: number, ry: number, fill: string, extra = "") =>
   `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="${fill}" ${extra}/>`;
-const rect = (x: number, y: number, w: number, h: number, fill: string, r = 0, extra = "") =>
+export const rect = (x: number, y: number, w: number, h: number, fill: string, r = 0, extra = "") =>
   `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}" rx="${r}" fill="${fill}" ${extra}/>`;
-const path = (d: string, fill: string, extra = "") => `<path d="${d}" fill="${fill}" ${extra}/>`;
-const line = (d: string, stroke: string, width = 2, extra = "") =>
+export const path = (d: string, fill: string, extra = "") => `<path d="${d}" fill="${fill}" ${extra}/>`;
+export const line = (d: string, stroke: string, width = 2, extra = "") =>
   `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
 /** A scattered-looking but always identical number from 0 to 1. */
-const scatter = (i: number, k = 1) => {
+export const scatter = (i: number, k = 1) => {
   const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
   return v - Math.floor(v);
 };
-const times = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i)).join("");
-const at = (x: number, y: number, body: string, scale = 1, turn = 0) =>
+export const times = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i)).join("");
+export const at = (x: number, y: number, body: string, scale = 1, turn = 0) =>
   `<g transform="translate(${n1(x)} ${n1(y)})${turn ? ` rotate(${n1(turn)})` : ""}${scale === 1 ? "" : ` scale(${scale})`}">${body}</g>`;
-const mirror = (body: string) => body + `<g transform="translate(${W} 0) scale(-1 1)">${body}</g>`;
-const around = (n: number, body: string, from = 0) => times(n, (i) => `<g transform="rotate(${n1(from + (360 / n) * i)})">${body}</g>`);
-const fade = (opacity: number, body: string) => `<g opacity="${opacity}">${body}</g>`;
+export const mirror = (body: string) => body + `<g transform="translate(${W} 0) scale(-1 1)">${body}</g>`;
+export const around = (n: number, body: string, from = 0) => times(n, (i) => `<g transform="rotate(${n1(from + (360 / n) * i)})">${body}</g>`);
+export const fade = (opacity: number, body: string) => `<g opacity="${opacity}">${body}</g>`;
 const glow = (x: number, y: number, r: number, color: string) =>
   [1, 0.72, 0.48, 0.28].map((k) => circle(x, y, r * k, color, 'opacity="0.16"')).join("");
-const petal = (length: number, width: number, fill: string) =>
+export const petal = (length: number, width: number, fill: string) =>
   path(
     `M0 0 C${n1(width)} ${n1(-length / 3)} ${n1(width)} ${n1(-length * 0.75)} 0 ${n1(-length)} C${n1(-width)} ${n1(-length * 0.75)} ${n1(-width)} ${n1(-length / 3)} 0 0Z`,
     fill,
   );
 /** A full, ruffled marigold. */
-const marigold = (r: number, a = "#e8730c", b = "#f79a1c", c = "#ffc23d") =>
+export const marigold = (r: number, a = "#e8730c", b = "#f79a1c", c = "#ffc23d") =>
   around(12, circle(0, -r * 0.76, r * 0.26, a)) +
   circle(0, 0, r * 0.76, a) +
   around(10, circle(0, -r * 0.5, r * 0.22, b), 12) +
   circle(0, 0, r * 0.5, b) +
   around(7, circle(0, -r * 0.27, r * 0.17, c)) +
   circle(0, 0, r * 0.2, "#d9620a");
-const leaf = (length: number, fill = "#2f7d4f", vein = "#1f5e3a") =>
+export const leaf = (length: number, fill = "#2f7d4f", vein = "#1f5e3a") =>
   petal(length, length * 0.24, fill) + line(`M0 ${n1(-length * 0.1)} V${n1(-length * 0.85)}`, vein, 0.8);
-const star = (r: number, fill: string, points = 5, inner = 0.42) =>
+export const star = (r: number, fill: string, points = 5, inner = 0.42) =>
   path(
     `M${times(points * 2, (i) => {
       const a = (Math.PI / points) * i - Math.PI / 2;

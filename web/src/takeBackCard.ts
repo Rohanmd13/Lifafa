@@ -6,7 +6,9 @@ import { config } from "./config";
 import { feeLine, reportFee } from "./feeSponsor";
 import { formatUsdc } from "./format";
 import { refundLifafa, simulateRefund, type RefundResult } from "./lifafa";
+import { setBusy, skeleton } from "./loading";
 import { showPending } from "./pendingTx";
+import { celebration } from "./scenes";
 import { TxNotConfirmedError } from "./sendTx";
 import {
   checkTakeBack,
@@ -43,7 +45,8 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
   let finished = false;
 
   const show = (text: string, tone: "muted" | "ready" | "blocked"): void => {
-    line.textContent = text;
+    if (tone === "muted") line.replaceChildren(skeleton(text, 1));
+    else line.textContent = text;
     line.className = `claimer-status claimer-${tone}`;
     line.hidden = false;
   };
@@ -95,6 +98,7 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
     const button = action.querySelector<HTMLButtonElement>('[data-f="go"]')!;
     const fail = (text: string): void => {
       button.disabled = false;
+      setBusy(button, false);
       button.textContent = label;
       err.textContent = text;
       err.hidden = false;
@@ -112,6 +116,7 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
     };
     button.addEventListener("click", async () => {
       button.disabled = true;
+      setBusy(button, true);
       button.textContent = "Checking your wallet…";
       err.hidden = true;
       let signed = false;
@@ -161,6 +166,7 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
     fee.className = "fee-line";
     fee.textContent = feeLine(note);
     done.append(fee);
+    done.insertAdjacentHTML("afterbegin", celebration("takeback"));
     done.hidden = false;
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePendingCreate } from "./pendingTx";
+import { parsePendingCreate } from "./pendingCreate";
 
 describe("a create remembered on this device", () => {
   const good = { hash: "ab".repeat(32), validUntil: 1_800_000_000, total: "60000000", cover: "diwali" };

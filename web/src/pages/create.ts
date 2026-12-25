@@ -12,7 +12,9 @@ import { checkCreateInput, DEFAULT_EXPIRY_SECONDS, EXPIRY_OPTIONS, MAX_SHARES, t
 import { formatTime, formatUsdc, shortAddress } from "../format";
 import { cleanGreeting, GREETING_MAX, greetingLength } from "../greeting";
 import { createLifafa, errorText, isUserRejection } from "../lifafa";
-import { forgetPendingCreate, loadPendingCreate, rememberPendingCreate, showPending } from "../pendingTx";
+import { setBusy } from "../loading";
+import { forgetPendingCreate, loadPendingCreate, rememberPendingCreate } from "../pendingCreate";
+import { showPending } from "../pendingTx";
 import { shareLink } from "../router";
 import { TxDidNotHappenError, TxNotConfirmedError } from "../sendTx";
 import { showFriendbotButton, showTrustlineButton, type SetupContext } from "../setupButtons";
@@ -20,25 +22,30 @@ import { mountWalletCard, usdcBalance, type WalletCard, type WalletState } from 
 import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "../walletSync";
 
 export function renderCreate(root: HTMLElement): void {
-  root.innerHTML = `
-    <section class="card" id="unfinished" hidden></section>
-    <div id="intro">
-      <h1>One link. A share for everyone.</h1>
-      <p class="lead">Send money to your whole group as one link. The first people to claim it each get an equal share.</p>
-    </div>
+  root.querySelector("#send-body")!.innerHTML = `
+    <div class="send-grid" id="form-step">
+      <h2>Send a lifafa</h2>
+      <section class="card" id="wallet-card">
+        <h3>1. Your wallet</h3>
+        <div id="wallet-body"></div>
+        <p class="warning small" id="setup-notice" hidden></p>
+        <p class="done small" id="setup-done" hidden></p>
+        <p class="claimer-status claimer-blocked" id="setup-line" hidden></p>
+        <div id="setup-action"></div>
+      </section>
 
-    <section class="card" id="wallet-card">
-      <h2>1. Your wallet</h2>
-      <div id="wallet-body"></div>
-      <p class="warning small" id="setup-notice" hidden></p>
-      <p class="done small" id="setup-done" hidden></p>
-      <p class="claimer-status claimer-blocked" id="setup-line" hidden></p>
-      <div id="setup-action"></div>
-    </section>
+      <aside class="live-preview" aria-label="Preview of what your group will see">
+        <p class="preview-title">What your group will see</p>
+        <div class="card envelope">
+          <div id="cover-preview"></div>
+          <p class="big-amount"><span id="preview-amount"></span> USDC <span class="each">each</span></p>
+          <p class="status status-open" id="preview-status"></p>
+          <p class="preview-button" aria-hidden="true">Claim with your fingerprint</p>
+        </div>
+      </aside>
 
-    <section class="card" id="form-card">
-      <h2>2. Your lifafa</h2>
-      <div id="cover-preview"></div>
+      <section class="card" id="form-card">
+      <h3>2. Your lifafa</h3>
       <form id="create-form" novalidate>
         <fieldset class="cover-picker">
           <legend>Cover</legend>
@@ -55,11 +62,16 @@ export function renderCreate(root: HTMLElement): void {
         <input id="greeting" name="greeting" autocomplete="off" maxlength="400" aria-describedby="greeting-help" />
         <p class="muted small field-help" id="greeting-help"><span id="greeting-count"></span> It travels only inside the link, so anyone with the link can read it.</p>
 
-        <label for="amount">Amount per person (USDC)</label>
-        <input id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="1" value="1" />
-
-        <label for="shares">Number of people (1–${MAX_SHARES})</label>
-        <input id="shares" name="shares" inputmode="numeric" autocomplete="off" placeholder="5" value="5" />
+        <div class="pair">
+          <div>
+            <label for="amount">Amount per person (USDC)</label>
+            <input id="amount" name="amount" inputmode="decimal" autocomplete="off" placeholder="1" value="1" />
+          </div>
+          <div>
+            <label for="shares">Number of people (1–${MAX_SHARES})</label>
+            <input id="shares" name="shares" inputmode="numeric" autocomplete="off" placeholder="5" value="5" />
+          </div>
+        </div>
 
         <label for="expiry">Open for</label>
         <select id="expiry" name="expiry">
@@ -72,11 +84,12 @@ export function renderCreate(root: HTMLElement): void {
         <p class="error small" id="form-error" hidden></p>
         <button type="submit" class="btn btn-wide" id="create-btn" disabled>Connect a wallet first</button>
       </form>
-    </section>
+      </section>
+    </div>
 
-    <section class="card" id="confirm" hidden></section>
+    <section class="card step-card" id="confirm" hidden></section>
 
-    <section class="card" id="result" hidden></section>
+    <section class="card step-card" id="result" hidden></section>
   `;
 
   const el = (id: string) => root.querySelector<HTMLElement>(`#${id}`)!;
@@ -87,9 +100,8 @@ export function renderCreate(root: HTMLElement): void {
     result: el("result"),
     busy: false,
     show: (step) => {
-      el("intro").hidden = step !== "form";
-      el("form-card").hidden = step !== "form";
-      el("wallet-card").hidden = step !== "form"; // the summary names the wallet itself
+      document.body.dataset.step = step; // from the summary on, only that card is shown (style.css)
+      el("form-step").hidden = step !== "form"; // the summary names the wallet itself
       el("confirm").hidden = step !== "confirm";
       el("result").hidden = step !== "result";
     },
@@ -135,6 +147,17 @@ function updatePreview(root: HTMLElement): void {
   const count = root.querySelector<HTMLElement>("#greeting-count")!;
   count.textContent = left >= 0 ? `${left} of ${GREETING_MAX} characters left.` : `Only the first ${GREETING_MAX} characters are used.`;
   count.classList.toggle("error", left < 0);
+
+  // The amount and people, as on the claim page.
+  const { amount, shares, expiry } = readForm(root.querySelector<HTMLFormElement>("#create-form")!);
+  const checked = checkCreateInput(amount, shares, expiry);
+  const put = (id: string, text: string) => {
+    const line = root.querySelector<HTMLElement>(`#${id}`)!;
+    if (line.textContent !== text) line.textContent = text;
+  };
+  put("preview-amount", checked.ok ? formatUsdc(checked.value.amountPerShare) : "–");
+  const open = EXPIRY_OPTIONS.find((o) => o.seconds === expiry)?.label ?? "";
+  put("preview-status", checked.ok ? `${checked.value.shareCount} of ${checked.value.shareCount} left · open for ${open.replace(" (testing)", "")}` : "Fill in the amount and people");
 
   const box = root.querySelector<HTMLElement>("#cover-preview")!;
   const key = `${cover} ${greeting}`;
@@ -245,8 +268,9 @@ function review(page: Page, card: WalletCard): void {
   const v = checked.value;
 
   page.confirm.innerHTML = `
-    <h2>3. Check and confirm</h2>
     <div data-f="cover"></div>
+    <div class="step-body">
+    <h2>3. Check and confirm</h2>
     <p class="big-amount"><span data-f="total"></span> USDC</p>
     <p class="center muted">will be locked from your wallet <span data-f="wallet"></span></p>
     <dl class="summary">
@@ -261,6 +285,7 @@ function review(page: Page, card: WalletCard): void {
       <button type="button" class="btn btn-secondary btn-wide" id="confirm-back">Go back and edit</button>
     </div>
     <p class="muted small center" id="create-status" role="status" hidden></p>
+    </div>
   `;
   const f = (name: string) => page.confirm.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
   f("cover").append(coverCard(cover, greeting));
@@ -277,10 +302,10 @@ function review(page: Page, card: WalletCard): void {
   page.confirm.querySelector("#confirm-back")!.addEventListener("click", () => {
     if (page.busy) return;
     page.show("form");
-    page.form.scrollIntoView({ block: "start" });
+    page.form.scrollIntoView({ block: "start", behavior: "instant" });
   });
   page.show("confirm");
-  page.confirm.scrollIntoView({ block: "start" });
+  page.confirm.scrollIntoView({ block: "start", behavior: "instant" });
 }
 
 async function submit(page: Page, card: WalletCard, address: string, draft: Draft): Promise<void> {
@@ -293,6 +318,7 @@ async function submit(page: Page, card: WalletCard, address: string, draft: Draf
 
   const say = (buttonText: string, statusText = "") => {
     button.disabled = true;
+    setBusy(button, true);
     back.hidden = true;
     button.textContent = buttonText;
     status.textContent = statusText;
@@ -301,6 +327,7 @@ async function submit(page: Page, card: WalletCard, address: string, draft: Draf
   const stop = (message: string) => {
     page.busy = false;
     button.disabled = false;
+    setBusy(button, false);
     back.hidden = false;
     button.textContent = label;
     status.hidden = true;
@@ -406,7 +433,8 @@ function offerUnfinished(box: HTMLElement, page: Page): void {
     forgetPendingCreate();
     box.hidden = true;
   });
-  box.hidden = false;
+  const wrap = box.parentElement!;
+  wrap.hidden = box.hidden = false;
 }
 
 // ---------- ready to share ----------
@@ -416,6 +444,7 @@ function showResult(page: Page, lifafaId: bigint, txHash: string, total: bigint,
   const card = page.result;
   card.innerHTML = `
     <div data-f="cover"></div>
+    <div class="step-body">
     <h2 class="center result-title">Lifafa #<span data-f="id"></span> is ready</h2>
     <p class="center"><strong><span data-f="total"></span> USDC</strong> is locked. Share this link with your group:</p>
     <input class="share-link" data-f="link" readonly aria-label="Share link" />
@@ -426,6 +455,7 @@ function showResult(page: Page, lifafaId: bigint, txHash: string, total: bigint,
       <a data-f="tx" target="_blank" rel="noopener">View transaction</a>
       <a href="/">Send another</a>
     </p>
+    </div>
   `;
   const f = <T extends HTMLElement>(name: string) => card.querySelector<T>(`[data-f="${name}"]`)!;
   f("cover").append(coverCard(cover, greeting));
@@ -451,5 +481,5 @@ function showResult(page: Page, lifafaId: bigint, txHash: string, total: bigint,
   });
 
   page.show("result");
-  card.scrollIntoView({ block: "start" });
+  card.scrollIntoView({ block: "start", behavior: "instant" });
 }

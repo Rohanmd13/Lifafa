@@ -1,6 +1,7 @@
 // One-tap help for a wallet that isn't ready for USDC yet, used by the claim page and the create page:
 //   - "Get test XLM" (testnet Friendbot) when the account doesn't exist on testnet
 //   - "Add USDC to my wallet" (a one-time USDC trustline, signed in the wallet)
+import { setBusy } from "./loading";
 import { errorText, isUserRejection } from "./lifafa";
 import { addUsdcTrustline, fundWithFriendbot } from "./onboarding";
 import { TxDidNotHappenError, TxNotConfirmedError } from "./sendTx";
@@ -33,6 +34,7 @@ function draw(action: HTMLElement, label: string, help: string) {
   action.querySelector<HTMLElement>('[data-f="help"]')!.textContent = help;
   const reset = (message?: string): void => {
     button.disabled = false;
+    setBusy(button, false);
     button.textContent = label;
     if (message) {
       err.textContent = message;
@@ -41,6 +43,7 @@ function draw(action: HTMLElement, label: string, help: string) {
   };
   const busy = (text: string): void => {
     button.disabled = true;
+    setBusy(button, true);
     button.textContent = text;
     err.hidden = true;
   };
