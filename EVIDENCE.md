@@ -114,7 +114,9 @@ same transaction `d7c27ab2…bcc0`.)
 After the run: claimer's USDC balance `10000000` (1 USDC); lifafa `2` is now fully claimed:
 `{"amount_per_share":"10000000","claimed_count":2,"expires_at":1797101306,"refunded":false,"sender":"GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE","share_count":2}`
 
-Screenshots of this phone run are kept by Rohan in his `screenshots` folder (not in this repo).
+Screenshots of this phone run are kept by Rohan in his `screenshots` folder (not in this repo). The phone was
+either the Samsung Galaxy S24 FE or the iPhone 16; which one was not recorded. Classic-wallet claims on both
+phones will be redone in the final evidence run.
 
 ### Passkey ("Claim with fingerprint") wallet made on a phone (Android Chrome, live site)
 
@@ -249,7 +251,8 @@ as "this app's browser can't use Face ID" (note + Copy link + a small "Try Face 
 user agent needed. Any `NotAllowedError` on a phone now also says "No Face ID or fingerprint prompt
 appeared? Open this page in Safari or Chrome." The `?debug=1` line now starts with the build commit and
 shows how many ms the last passkey call took.
-Still to do: re-check on the iPhone in Telegram after this deploy, with a `?debug=1` screenshot.
+Re-checked on 2026-12-25 with an iPhone 16 (lifafa `11`): the "Open in Safari" note appeared in Telegram and the
+claim worked in Safari. **Step 6 done.**
 
 ### Step 7A – fee sponsorship proof (OpenZeppelin Stellar Channels, testnet; lifafa id `6`)
 
@@ -409,9 +412,12 @@ authorization is signed by the claiming passkey wallet. Each wallet holds 1 USDC
 | B [`CAZNPE5A42RC5UDKXGETTNLRZE24K32NOIROMRZ5FUR3COUJMTJTBSLM`](https://stellar.expert/explorer/testnet/contract/CAZNPE5A42RC5UDKXGETTNLRZE24K32NOIROMRZ5FUR3COUJMTJTBSLM) | Wallet created | [`8d0b0c0d38853985e48f4dcd38cb214d6bcd217771ab4fd7ac7338cf49384a47`](https://stellar.expert/explorer/testnet/tx/8d0b0c0d38853985e48f4dcd38cb214d6bcd217771ab4fd7ac7338cf49384a47) | 20:07:54Z, `6441123` | 0.0113046 |
 | B | **Claim, 1 USDC** | [`d1d8d3e87d5aa887a79ed4867801a4eb678e0811ca2adb86a971ceb38a6c3b0a`](https://stellar.expert/explorer/testnet/tx/d1d8d3e87d5aa887a79ed4867801a4eb678e0811ca2adb86a971ceb38a6c3b0a) | 20:08:09Z, `6441126` | 0.0323915 |
 
-To be confirmed by Rohan (the chain can't show it): which wallet (A or B) is the WhatsApp phone and which is the
-iPhone, the WhatsApp phone's model and browser, and whether Face ID worked inside Telegram or the page had to be
-opened in Safari. Step-by-step screenshots of the WhatsApp claim: to be added.
+Devices (reported by Rohan):
+- **Wallet A = the first-time WhatsApp claim** (01:34 IST): Samsung Galaxy S24 FE, link opened from WhatsApp,
+  "I'm new: make a wallet", fingerprint. Step-by-step screenshots: to be added.
+- **Wallet B** (01:38 IST): iPhone 16, link opened from Telegram. Face ID was blocked inside Telegram, the app's
+  "Open in Safari" note appeared, and the share was claimed with Face ID in Safari. This is the iPhone Telegram
+  re-check that step 6 was waiting for: **step 6 done**.
 
 ### Wallet setup buttons on the claim page: "Get test XLM" and "Add USDC to my wallet" (step 10)
 
@@ -531,8 +537,8 @@ contract's `Claimed` events (Stellar RPC `getEvents`), and each transaction was 
 
 | # | Claimer | Wallet type, device | Claim tx | Time (UTC) | Fee paid by | Fee (XLM) |
 |---|---|---|---|---|---|---|
-| 1 | [`CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6`](https://stellar.expert/explorer/testnet/contract/CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6) | Passkey (new), phone: WhatsApp or iPhone/Telegram, to be confirmed | [`4cf633fa29db4d2ee84c156f0c3c063639fbc663c56b25ee5bc889c87d5eb68b`](https://stellar.expert/explorer/testnet/tx/4cf633fa29db4d2ee84c156f0c3c063639fbc663c56b25ee5bc889c87d5eb68b) | 20:04:04Z | Sponsor: Channels `GCNJB6…35CN` (fee bump) | 0.0322635 |
-| 2 | [`CAZNPE5A42RC5UDKXGETTNLRZE24K32NOIROMRZ5FUR3COUJMTJTBSLM`](https://stellar.expert/explorer/testnet/contract/CAZNPE5A42RC5UDKXGETTNLRZE24K32NOIROMRZ5FUR3COUJMTJTBSLM) | Passkey (new), phone: WhatsApp or iPhone/Telegram, to be confirmed | [`d1d8d3e87d5aa887a79ed4867801a4eb678e0811ca2adb86a971ceb38a6c3b0a`](https://stellar.expert/explorer/testnet/tx/d1d8d3e87d5aa887a79ed4867801a4eb678e0811ca2adb86a971ceb38a6c3b0a) | 20:08:09Z | Sponsor: Channels `GCNJB6…35CN` (fee bump) | 0.0323915 |
+| 1 | [`CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6`](https://stellar.expert/explorer/testnet/contract/CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6) | Passkey (new), Samsung Galaxy S24 FE, from WhatsApp, fingerprint | [`4cf633fa29db4d2ee84c156f0c3c063639fbc663c56b25ee5bc889c87d5eb68b`](https://stellar.expert/explorer/testnet/tx/4cf633fa29db4d2ee84c156f0c3c063639fbc663c56b25ee5bc889c87d5eb68b) | 20:04:04Z | Sponsor: Channels `GCNJB6…35CN` (fee bump) | 0.0322635 |
+| 2 | [`CAZNPE5A42RC5UDKXGETTNLRZE24K32NOIROMRZ5FUR3COUJMTJTBSLM`](https://stellar.expert/explorer/testnet/contract/CAZNPE5A42RC5UDKXGETTNLRZE24K32NOIROMRZ5FUR3COUJMTJTBSLM) | Passkey (new), iPhone 16, from Telegram → opened in Safari, Face ID | [`d1d8d3e87d5aa887a79ed4867801a4eb678e0811ca2adb86a971ceb38a6c3b0a`](https://stellar.expert/explorer/testnet/tx/d1d8d3e87d5aa887a79ed4867801a4eb678e0811ca2adb86a971ceb38a6c3b0a) | 20:08:09Z | Sponsor: Channels `GCNJB6…35CN` (fee bump) | 0.0323915 |
 | 3 | [`GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE`](https://stellar.expert/explorer/testnet/account/GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE) | Classic, Freighter on a laptop | [`068a419cc9a4ef3a636f308b0f21ee447cdd7440a7e4a8a9d72312dd19fcc98f`](https://stellar.expert/explorer/testnet/tx/068a419cc9a4ef3a636f308b0f21ee447cdd7440a7e4a8a9d72312dd19fcc98f) | 20:11:34Z | Sponsor: Channels `GCNJB6…35CN` (fee bump) | 0.0030271 |
 | 4 | [`GCLCAUSJZGNQ53UNP7DPVXINPMJXY3RCD6QPNLFW53VYFJOHLT53ELNS`](https://stellar.expert/explorer/testnet/account/GCLCAUSJZGNQ53UNP7DPVXINPMJXY3RCD6QPNLFW53VYFJOHLT53ELNS) | Classic, Freighter on a laptop, link with `sponsor=off` | [`af36db2bd029850fd5f576fa4a4cc265339edf74e9a18ee66e772d2da1a92d88`](https://stellar.expert/explorer/testnet/tx/af36db2bd029850fd5f576fa4a4cc265339edf74e9a18ee66e772d2da1a92d88) | 20:12:54Z | **The claimer itself** (no fee bump) | 0.0030169 |
 | 5 | [`GBSL3UKITYTK3W3K46C4XYG5G3XULQTCPGP4PHVLIXYHRKWWTC526N4Y`](https://stellar.expert/explorer/testnet/account/GBSL3UKITYTK3W3K46C4XYG5G3XULQTCPGP4PHVLIXYHRKWWTC526N4Y) | Classic, brand-new account (setup buttons, see Deliverable 2) | [`a1c3d59835babf4b0e1ab2fe1c03443ab2b9a79a34542163ee9f38902a8beaf5`](https://stellar.expert/explorer/testnet/tx/a1c3d59835babf4b0e1ab2fe1c03443ab2b9a79a34542163ee9f38902a8beaf5) | 20:15:54Z | Sponsor: Channels `GCNJB6…35CN` (fee bump) | 0.0030265 |
