@@ -64,7 +64,7 @@ describe.skipIf(!live)("passkey wallet on testnet (writes)", () => {
     const wallets2 = createPasskeyWallets({ kit: () => kit2, supported: () => true, prefund: getFeePayerAddress });
     expect(await wallets2.restore()).toEqual(created.wallet);
 
-    // "Claim with fingerprint" again in that browser reuses the wallet, never a second one.
+    // "I'm new: make a wallet" again in that browser reuses the wallet, never a second one.
     expect(await wallets2.create()).toEqual({ ok: true, wallet: created.wallet });
 
     console.log(`passkey wallet ${config.explorerUrl}/contract/${contractId}`);

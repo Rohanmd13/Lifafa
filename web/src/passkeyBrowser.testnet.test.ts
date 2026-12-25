@@ -70,13 +70,13 @@ describe.skipIf(!live)("passkey box in real Chrome with a virtual authenticator 
 
     // 1. Fingerprint fails / cancelled → friendly message, nothing made.
     await mountBox();
-    await click("Claim with fingerprint");
+    await click("I'm new: make a wallet");
     await box.locator(".warning:not([hidden])").waitFor({ timeout: 90_000 });
     expect(await text()).toContain("cancelled");
 
     // 2. Create → wallet deployed on testnet (fee payer pays).
     await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
-    await click("Claim with fingerprint");
+    await click("I'm new: make a wallet");
     await box.locator(".done").waitFor({ timeout: 120_000 });
     const href = await box.locator("a").getAttribute("href");
     const contractId = href!.split("/contract/")[1];
@@ -93,10 +93,10 @@ describe.skipIf(!live)("passkey box in real Chrome with a virtual authenticator 
     await mountBox();
     expect(await text()).toContain("Your Lifafa wallet");
 
-    // 4. Saved login gone, record kept → "Use my fingerprint wallet" reopens the same wallet.
+    // 4. Saved login gone, record kept → "I already have a Lifafa wallet" reopens the same wallet.
     await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("session")).forEach((k) => localStorage.removeItem(k)));
     await mountBox();
-    await click("Use my fingerprint wallet");
+    await click("I already have a Lifafa wallet");
     await box.locator(".done").waitFor({ timeout: 60_000 });
     expect(await box.locator("a").getAttribute("href")).toBe(href);
 
@@ -127,11 +127,11 @@ describe.skipIf(!live)("passkey box in real Chrome with a virtual authenticator 
       console.log("LIFAFA_ID not set: skipping the real claim steps.");
     }
 
-    // 7. ALL browser data cleared → "Use my fingerprint wallet" finds the SAME wallet from the passkey.
+    // 7. ALL browser data cleared → "I already have a Lifafa wallet" finds the SAME wallet from the passkey.
     await page.evaluate(() => localStorage.clear());
     await mountBox();
-    expect(await text()).toContain("Use my fingerprint wallet"); // nothing known here any more
-    await click("Use my fingerprint wallet");
+    expect(await text()).toContain("I already have a Lifafa wallet"); // nothing known here any more
+    await click("I already have a Lifafa wallet");
     await box.locator(".done").waitFor({ timeout: 90_000 });
     expect(await box.locator("a").getAttribute("href")).toBe(href);
     expect((await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials).toHaveLength(1); // no second wallet

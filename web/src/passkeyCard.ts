@@ -1,5 +1,5 @@
 // "Claim with fingerprint" box on the claim page.
-// Tap 1 "Claim with fingerprint": makes (or reopens) the passkey wallet.
+// Tap 1 "I'm new: make a wallet": makes (or reopens) the passkey wallet.
 // Tap 2 "Claim my share": the fingerprint signs the claim, and the share arrives in the wallet.
 // In a browser that can't use passkeys (e.g. Telegram's built-in browser on iPhone, see browserCheck.ts)
 // the box says "open it in Safari / Chrome" with "Copy link" (and "Open in Chrome" on Android), plus a
@@ -175,10 +175,10 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
     if (passkeysBlockedHere(info) && !tryAnyway) return showOpenElsewhere(() => showChoices());
     box.innerHTML = `
       <p class="muted small">No wallet app needed: your fingerprint, Face ID or Windows Hello makes a free Lifafa wallet (testnet).
-        Made one before, even on another browser? Tap "Use my fingerprint wallet".</p>
+        Made one before, even on another browser? Tap "I already have a Lifafa wallet".</p>
       <div class="wallet-buttons">
-        <button type="button" class="btn" data-f="create">Claim with fingerprint</button>
-        <button type="button" class="btn btn-secondary" data-f="reconnect">Use my fingerprint wallet</button>
+        <button type="button" class="btn" data-f="create">I'm new: make a wallet</button>
+        <button type="button" class="btn btn-secondary" data-f="reconnect">I already have a Lifafa wallet</button>
       </div>
       <p class="muted small" data-f="busy" hidden></p>
       <p class="warning small" data-f="msg" hidden></p>

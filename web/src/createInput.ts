@@ -8,6 +8,7 @@ export const EXPIRY_OPTIONS = [
   { seconds: 5 * 60, label: "5 minutes (testing)" },
   { seconds: 60 * 60, label: "1 hour" },
   { seconds: 24 * 60 * 60, label: "24 hours" },
+  { seconds: 48 * 60 * 60, label: "48 hours" },
   { seconds: 7 * 24 * 60 * 60, label: "7 days" },
 ] as const;
 export const DEFAULT_EXPIRY_SECONDS = 24 * 60 * 60;

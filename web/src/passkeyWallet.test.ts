@@ -50,7 +50,7 @@ function setup(kit = fakeKit(), extra: Partial<PasskeyDeps> = {}) {
   return { kit, deps, wallets: createPasskeyWallets(deps) };
 }
 
-describe("create (Claim with fingerprint)", () => {
+describe("create (I'm new: make a wallet)", () => {
   it("makes a passkey wallet, deployed through the fee payer, and returns its C... address", async () => {
     const { kit, deps, wallets } = setup();
     expect(await wallets.create()).toEqual({ ok: true, wallet: { contractId: C, credentialId: "cred-new" } });
@@ -122,7 +122,7 @@ describe("create (Claim with fingerprint)", () => {
   });
 });
 
-describe("reconnect (Use my fingerprint wallet)", () => {
+describe("reconnect (I already have a Lifafa wallet)", () => {
   it("opens the wallet made earlier", async () => {
     const { kit, wallets } = setup();
     expect(await wallets.reconnect()).toEqual({ ok: true, wallet: { contractId: C, credentialId: "cred-old" } });

@@ -3,7 +3,7 @@
 // - Create: the phone/laptop asks for fingerprint / Face ID / Windows Hello and makes a passkey.
 //   The passkey's secret never leaves the device. A small smart-wallet contract (C...) is then
 //   put on testnet, with that passkey as its owner. The temporary fee payer pays the fee.
-// - Reconnect: "Use my fingerprint wallet" opens the wallet made earlier. If this browser has no
+// - Reconnect: "I already have a Lifafa wallet" opens the wallet made earlier. If this browser has no
 //   record of it (data cleared, new browser, passkey synced from another device), it is found again
 //   from the passkey and public chain data (walletRecovery.ts), with the same single prompt.
 //
@@ -53,9 +53,9 @@ export const PASSKEY_MESSAGES: Record<PasskeyProblem, string> = {
   network: "Couldn't reach Stellar testnet. Check your internet and try again.",
   deploy:
     "Your fingerprint was saved, but setting up the wallet didn't finish. " +
-    "Tap \"Claim with fingerprint\" again to finish it.",
+    "Tap \"I'm new: make a wallet\" again to finish it.",
   notFound:
-    "No Lifafa wallet was found for that fingerprint. If you haven't made one yet, tap \"Claim with fingerprint\".",
+    "No Lifafa wallet was found for that fingerprint. If you haven't made one yet, tap \"I'm new: make a wallet\".",
   otherBrowser:
     "Your Lifafa wallet exists, but it couldn't be opened here right now. Please try again in a minute. " +
     "If it still doesn't open, open this link in the browser where you made the wallet.",
@@ -202,7 +202,7 @@ export function createPasskeyWallets(deps: PasskeyDeps) {
     }
   }
 
-  /** "Claim with fingerprint": make a passkey and its wallet (or finish/reuse this browser's one). */
+  /** "I'm new: make a wallet": make a passkey and its wallet (or finish/reuse this browser's one). */
   async function create(): Promise<PasskeyOutcome> {
     if (!deps.supported()) return fail("unsupported");
     resetPromptTiming();
@@ -245,7 +245,7 @@ export function createPasskeyWallets(deps: PasskeyDeps) {
     }
   }
 
-  /** "Use my fingerprint wallet": open the wallet made earlier (asks for the fingerprint if needed). */
+  /** "I already have a Lifafa wallet": open the wallet made earlier (asks for the fingerprint if needed). */
   async function reconnect(): Promise<PasskeyOutcome> {
     if (!deps.supported()) return fail("unsupported");
     resetPromptTiming();

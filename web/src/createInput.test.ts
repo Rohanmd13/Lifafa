@@ -41,11 +41,11 @@ describe("checkCreateInput", () => {
     expect(checkCreateInput("0", "3", DAY).ok).toBe(false);
   });
 
-  it("only allows the four expiry choices", () => {
+  it("only allows the five expiry choices", () => {
     for (const o of EXPIRY_OPTIONS) expect(checkCreateInput("1", "1", o.seconds).ok).toBe(true);
     expect(checkCreateInput("1", "1", 123).ok).toBe(false);
     expect(DEFAULT_EXPIRY_SECONDS).toBe(DAY);
-    expect(EXPIRY_OPTIONS.map((o) => o.seconds)).toEqual([300, 3600, DAY, 7 * DAY]);
+    expect(EXPIRY_OPTIONS.map((o) => o.seconds)).toEqual([300, 3600, DAY, 2 * DAY, 7 * DAY]);
   });
 
   it("refuses when the total is more than the wallet balance", () => {

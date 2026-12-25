@@ -1,7 +1,7 @@
 // Find a passkey wallet again when this browser has no record of it (data cleared, new browser,
 // or a passkey synced from another device). No indexer and no server of ours:
 //
-//   1. The passkey tells us its ID when the person uses it ("Use my fingerprint wallet").
+//   1. The passkey tells us its ID when the person uses it ("I already have a Lifafa wallet").
 //   2. Wallet address = fixed formula: the kit's public shared deployer + network + sha256(passkey ID).
 //   3. Its creation transaction is found in PUBLIC testnet data: the wallet's ledger entry says in
 //      which ledger it was last changed (for Lifafa wallets, the ledger it was created), and that
