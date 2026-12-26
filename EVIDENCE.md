@@ -545,3 +545,32 @@ contract's `Claimed` events (Stellar RPC `getEvents`), and each transaction was 
 
 After the run `get_lifafa(11)` shows `"claimed_count":5` of 6. The last share is left on purpose: after the lifafa
 closes (2026-12-27T19:59:19Z = 28 Dec 01:29 IST) the sender takes it back in the app. Still to do.
+
+### Create, claim and Take back from the app (lifafa id `12`), 2026-12-25
+
+Done by Rohan in the app with two wallet-app wallets. The times are before the new version went live (`7e125b4`,
+2026-12-26 about 04:00 UTC). Lifafa `12`: 2 shares × 0.5 USDC = 1 USDC locked, open for 5 minutes (closed 23:19:44Z). Found through the
+contract's events and decoded with Stellar RPC `getTransaction`: each is SUCCESS with one operation on `CC36…YCFV`.
+
+| # | Step | On chain | Tx hash | Time (UTC), ledger | Fee (XLM), paid by |
+|---|---|---|---|---|---|
+| 1 | Create | `create(GAENI…MYIX2, 5000000, 2, 300)`, returned id `12` | [`075613cc43e808ebb144a1c40bcbff926767e801db63e0edfbd625b17966e96f`](https://stellar.expert/explorer/testnet/tx/075613cc43e808ebb144a1c40bcbff926767e801db63e0edfbd625b17966e96f) | 23:14:44Z, `6443365` | 0.0043864, sender |
+| 2 | Claim | `claim(12, GCPPJ…FSMNE)`, 0.5 USDC paid | [`29bac74ce7c59244746220b77ce46c4de332e564c2d2f896c47e2aa24a04cb55`](https://stellar.expert/explorer/testnet/tx/29bac74ce7c59244746220b77ce46c4de332e564c2d2f896c47e2aa24a04cb55) | 23:15:44Z, `6443377` | 0.0026083, claimer (no sponsor) |
+| 3 | **Take back** | `refund(12)`, 0.5 USDC back to the sender | [`aff82fa5a6329c0d6929dda519f936d9f569a4ad7b2f05d4a53d1e21238ba3bc`](https://stellar.expert/explorer/testnet/tx/aff82fa5a6329c0d6929dda519f936d9f569a4ad7b2f05d4a53d1e21238ba3bc) | 23:50:34Z, `6443795` | 0.0008516, sender |
+
+Sender: [`GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2`](https://stellar.expert/explorer/testnet/account/GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2) (`lifafa-dev`).
+Claimer: [`GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE`](https://stellar.expert/explorer/testnet/account/GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE).
+`get_lifafa(12)` now shows `"claimed_count":1` of 2 and `"refunded":true`.
+
+### Phone claim on the new live version (lifafa id `13`), 2026-12-26
+
+Done by Rohan on **https://lifafa-orcin.vercel.app** (build `7e125b4`). Lifafa `13`: 5 shares × 1 USDC = 5 USDC locked, 48 hours
+(closes 2026-12-28T04:04:30Z). Decoded the same way; both SUCCESS.
+
+| # | Step | On chain | Tx hash | Time (UTC), ledger | Fee (XLM), paid by |
+|---|---|---|---|---|---|
+| 1 | Create | `create(GAENI…MYIX2, 10000000, 5, 172800)`, returned id `13` | [`b3abdcff01c506900834fd079bf04d09d6575196e5f0f0343056b102eb694f99`](https://stellar.expert/explorer/testnet/tx/b3abdcff01c506900834fd079bf04d09d6575196e5f0f0343056b102eb694f99) | 04:04:30Z, `6446842` | 0.0316741, sender |
+| 2 | Claim | `claim(13, CBLJG…IMNC6)`, 1 USDC paid | [`e29e93d90adaaa2475b3f3bdce0026ce56f0cdcf74c2af361110eb6c5c12dafc`](https://stellar.expert/explorer/testnet/tx/e29e93d90adaaa2475b3f3bdce0026ce56f0cdcf74c2af361110eb6c5c12dafc) | 04:05:50Z, `6446858` | 0.0035478, sponsor: Channels `GCNJB6…35CN` (fee bump) |
+
+Claimer: fingerprint wallet [`CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6`](https://stellar.expert/explorer/testnet/contract/CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6) on a
+Samsung Galaxy S24 FE. This wallet **already existed** (made for lifafa `11`) and was opened again, so this is **not** a first-time claim.

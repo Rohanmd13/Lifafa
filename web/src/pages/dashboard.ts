@@ -232,7 +232,7 @@ export function renderDashboard(root: HTMLElement): void {
     one('[data-list="recent"]').innerHTML = `<ul class="rows">${skeletonRows("sent", RECENT)}</ul>`;
     one('[data-list="sent"]').innerHTML = `<ul class="rows">${skeletonRows("sent", RECENT)}</ul>`;
     one('[data-list="received"]').innerHTML = `<ul class="rows">${skeletonRows("received", RECENT)}</ul>`;
-    for (const p of all(".older")) p.hidden = true;
+    for (const p of all("[data-older]")) p.hidden = true;
   }
 
   function drawProblem(): void {
@@ -251,7 +251,7 @@ export function renderDashboard(root: HTMLElement): void {
   function drawLists(): void {
     if (!history) return;
     const now = chainNow();
-    const { sent, received, older } = history;
+    const { sent, received, unread } = history;
     const here = createdHere();
     const cover = (id: bigint): CoverId => here.get(id.toString())?.cover ?? DEFAULT_COVER;
     const signature = JSON.stringify([
@@ -259,7 +259,7 @@ export function renderDashboard(root: HTMLElement): void {
       sent.map((l) => [`${l.id}`, l.claimed_count, sentStatus(l, now).status, cover(l.id)]),
       received.map((l) => [`${l.id}`, cover(l.id)]),
       [...notes.keys()],
-      older,
+      unread,
     ]);
     if (signature === drawn) return;
     drawn = signature;
@@ -277,8 +277,8 @@ export function renderDashboard(root: HTMLElement): void {
     const sentRows = sent.map((l) => sentRow(l, now, cover(l.id)));
     const receivedRows = received.map((l) => receivedRow(l, now, cover(l.id), notes.get(`claimed:${l.id}`)?.at));
     const list = (rows: string[], empty: string) => (rows.length ? `<ul class="rows">${rows.join("")}</ul>` : empty);
-    const noneSent = emptyList(older ? "No recent lifafas sent from this wallet" : "No lifafas sent from this wallet yet", "Lock some test USDC, share one link, and follow it here.", active?.kind === "app");
-    const noneReceived = emptyList(older ? "No recent shares received by this wallet" : "Nothing received by this wallet yet", "When you claim a share with this wallet, it shows up here.", false);
+    const noneSent = emptyList(unread.sent ? "No recent lifafas sent from this wallet" : "No lifafas sent from this wallet yet", "Lock some test USDC, share one link, and follow it here.", active?.kind === "app");
+    const noneReceived = emptyList(unread.received ? "No recent shares received by this wallet" : "Nothing received by this wallet yet", "When you claim a share with this wallet, it shows up here.", false);
     one('[data-list="sent"]').innerHTML = list(sentRows, noneSent);
     one('[data-list="received"]').innerHTML = list(receivedRows, noneReceived);
     const showReceived = !sent.length && received.length > 0;
@@ -287,7 +287,7 @@ export function renderDashboard(root: HTMLElement): void {
     seeAll.hash = showReceived ? "#received" : "#sent";
     seeAll.hidden = !sent.length && !received.length;
     one('[data-list="recent"]').innerHTML = list((showReceived ? receivedRows : sentRows).slice(0, RECENT), noneSent);
-    for (const p of all(".older")) p.hidden = !older;
+    for (const p of all("[data-older]")) p.hidden = !(p.dataset.older === "received" ? unread.received : unread.sent);
 
     for (const a of all<HTMLAnchorElement>("[data-tx]")) {
       const id = a.dataset.tx!;

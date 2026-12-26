@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, statSync } from "node:fs";
-import { OG_PLACEHOLDER, previewTags, siteOrigin } from "../linkPreview";
+import { OG_PLACEHOLDER, ogPicture, previewTags, siteOrigin } from "../linkPreview";
 import { config } from "./config";
 import { COVERS } from "./covers";
 
@@ -13,11 +13,13 @@ const ids = COVERS.map((c) => c.id).join("|");
 describe("link previews", () => {
   it("each cover has its own title and a small 1200 × 630 PNG", () => {
     for (const c of COVERS) {
-      expect(previewTags(c.id, "https://x.example")).toContain(`property="og:image" content="https://x.example/og/${c.id}.png"`);
-      const file = `public/og/${c.id}.png`;
-      const png = readFileSync(file);
-      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
-      expect(statSync(file).size, file).toBeLessThan(300_000); // WhatsApp skips big pictures
+      expect(previewTags(c.id, "https://x.example")).toContain(`property="og:image" content="https://x.example/${ogPicture(c.id)}"`);
+      // The first pictures (og/<cover>.png) stay: messages already sent point at them.
+      for (const file of [`public/${ogPicture(c.id)}`, `public/og/${c.id}.png`]) {
+        const png = readFileSync(file);
+        expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+        expect(statSync(file).size, file).toBeLessThan(300_000); // WhatsApp skips big pictures
+      }
     }
     expect(new Set(COVERS.map((c) => previewTags(c.id, ""))).size).toBe(COVERS.length);
   });

@@ -1,4 +1,7 @@
-# Release checklist: merging `ui-polish` into `main`
+# Release checklist: merging a branch into `main`
+
+Written for `ui-polish` (merged as `7e125b4`, phone checks passed 2026-12-26). The newest release is `final-fixes`: use that
+name in the merge commands. Its rollback target is `7e125b4`.
 
 Testnet only. The contract is not touched by this release. Commands are for Windows PowerShell.
 Every push to `main` goes live at https://lifafa-orcin.vercel.app.
@@ -40,7 +43,7 @@ if ((curl.exe -s "$site/$js" | Out-String).Contains($hash)) { "LIVE: $hash" } el
 ```powershell
 curl.exe -I "$site/"
 curl.exe -I "$site/l/11/diwali"
-curl.exe -I "$site/og/diwali.png"
+curl.exe -I "$site/og/diwali-2.png"
 ```
 
 - [ ] All three say `200`.
@@ -55,7 +58,7 @@ curl.exe -I "$site/og/diwali.png"
 foreach ($p in "/l/11/diwali", "/l/11?cover=diwali", "/l/11") { $p; curl.exe -s "$site$p" | Select-String 'og:(title|image)"' }
 ```
 
-- [ ] The first two show `Happy Diwali!` and `https://lifafa-orcin.vercel.app/og/diwali.png`. The last shows `classic.png`.
+- [ ] The first two show `Happy Diwali!` and `https://lifafa-orcin.vercel.app/og/diwali-2.png`. The last shows `classic-2.png`.
 - [ ] The picture address is exactly `lifafa-orcin.vercel.app`, not another vercel.app address.
 
 ### 4. On phones, with a NEW lifafa (create page → cover + greeting → check the summary → share)
@@ -84,10 +87,11 @@ Lifafas and money are in the contract, so a rollback cannot lose them.
 1. Open https://vercel.com/rohan-507f/lifafa and find the **Production Deployment** tile.
 2. Click **Instant Rollback**.
 3. Choose the last good deployment, **Continue**, then **Confirm Rollback**:
-   - `a83c999` is the one live just before the merge: https://vercel.com/rohan-507f/lifafa/Gb29boXTiKLPVWsXsAiK6D5NDP28
+   - `7e125b4` is the one live just before `final-fixes`: https://vercel.com/rohan-507f/lifafa/5bp8UzKuyi5SvwCJXHHvBQg2FoPr
+   - `a83c999` is the older design, before `ui-polish`: https://vercel.com/rohan-507f/lifafa/Gb29boXTiKLPVWsXsAiK6D5NDP28
    - `dd28cb2` is the same app (only `EVIDENCE.md` differs): https://vercel.com/rohan-507f/lifafa/BLadtGUzTfTEya9dayjqLtjfdMXj
-   - The Hobby plan offers only the previous deployment, so expect `a83c999`. Choosing `dd28cb2` needs Pro.
-4. Check it with `/l/11?debug=1` → `Build: a83c999` (or `dd28cb2`).
+   - The Hobby plan offers only the previous deployment, so expect `7e125b4`. Choosing an older one needs Pro.
+4. Check it with `/l/11?debug=1` → `Build: 7e125b4`.
 
 After this, Vercel **stops putting new pushes live** until step 3 below.
 
@@ -110,7 +114,8 @@ On the Vercel project page: **Manage** (on the production tile) → choose the d
 
 ### Step 4: links made while the new version was live
 
-The old version does **not** know links like `/l/12/diwali` (they show 404). Send the group the old form instead:
+Only if you go back to `a83c999` or older. (`7e125b4` knows all of today's links, so skip this step.)
+That old version does **not** know links like `/l/12/diwali` (they show 404). Send the group the old form instead:
 
 | New link | Works on the old version |
 |---|---|

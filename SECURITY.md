@@ -68,9 +68,11 @@ address, which on the live site is `lifafa-orcin.vercel.app`.
   device or password manager. If the passkey is deleted, that wallet can't be opened.
 - **"My lifafas" reads every lifafa in the contract** (up to 200 per request). That is fine for a small testnet
   contract. A busy one would need an indexer, because each visit would get slower.
-- **Older lifafas drop out of "My lifafas".** The network archives stored records some time after a lifafa closes
-  (about a week). They are left out of the lists, and the page says so. Their own links still open, and money the sender
-  didn't take back is still in the contract.
+- **Old lifafas are archived by the network, not lost.** About a week after a lifafa closes, its record is archived. Its last
+  value can still be read, and can't change until someone restores it, so "My lifafas" and "Ready to take back" include
+  it. Take back restores the record in the same transaction (a slightly higher network fee). If Stellar RPC ever
+  returns no record, the app asks the contract directly, for up to 20 lifafas per visit. Only if something still
+  can't be read does the page say "Older lifafas may not appear here".
 - **Dependencies:** `npm audit` lists open findings inside the wallet libraries, with no compatible fix yet.
   `cargo audit` findings are in build and test tools, not in the deployed contract.
 
