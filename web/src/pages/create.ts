@@ -1,4 +1,4 @@
-// Create page: connect a wallet, pick a cover and greeting, fill the form, CHECK the summary, sign,
+// Create form, the Send tab of the dashboard (dashboard.ts owns the wallet card): pick a cover and greeting, fill the form, CHECK the summary, sign,
 // get the share link. Nothing is signed before the summary's own button is tapped.
 // A wallet that isn't ready gets "Get test XLM" / "Add USDC to my wallet" (setupButtons.ts).
 // If the network is slow after signing: "Check again" (pendingTx.ts), never a blind second try.
@@ -11,22 +11,28 @@ import { checkCreateInput, DEFAULT_EXPIRY_SECONDS, EXPIRY_OPTIONS, MAX_SHARES, t
 import { formatTime, formatUsdc, shortAddress } from "../format";
 import { cleanGreeting, GREETING_MAX, greetingLength } from "../greeting";
 import { createLifafa, errorText, isUserRejection } from "../lifafa";
-import { setBusy } from "../loading";
+import { rememberCreated } from "../deviceHistory";
+import { setBusy, setSigning } from "../loading";
 import { forgetPendingCreate, loadPendingCreate, rememberPendingCreate } from "../pendingCreate";
 import { showPending } from "../pendingTx";
 import { shareLink } from "../router";
 import { TxDidNotHappenError, TxNotConfirmedError } from "../sendTx";
 import { showFriendbotButton, showTrustlineButton, type SetupContext } from "../setupButtons";
-import { mountWalletCard, usdcBalance, type WalletCard, type WalletState } from "../walletCard";
+import { usdcBalance, type WalletCard, type WalletState } from "../walletCard";
 import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "../walletSync";
 
-export function renderCreate(root: HTMLElement): void {
+export type CreateOptions = {
+  /** The dashboard's wallet card: the wallet this form sends from. */
+  card: WalletCard;
+  /** A lifafa is ready and its link is on screen (also one found again after the page was closed). */
+  onCreated: () => void;
+};
+
+export function renderCreate(root: HTMLElement, { card, onCreated }: CreateOptions): void {
   root.querySelector("#send-body")!.innerHTML = `
     <div class="send-grid" id="form-step">
-      <h2>Make your lifafa</h2>
-      <section class="card" id="wallet-card">
-        <h3>1. Your wallet</h3>
-        <div id="wallet-body"></div>
+      <section class="card" id="wallet-card" hidden>
+        <h2>Set up your wallet</h2>
         <p class="warning small" id="setup-notice" hidden></p>
         <p class="done small" id="setup-done" hidden></p>
         <p class="claimer-status claimer-blocked" id="setup-line" hidden></p>
@@ -43,7 +49,6 @@ export function renderCreate(root: HTMLElement): void {
       </aside>
 
       <section class="card" id="form-card">
-      <h3>2. Your lifafa</h3>
       <form id="create-form" novalidate>
         <fieldset class="cover-picker">
           <legend>Occasion</legend>
@@ -91,28 +96,35 @@ export function renderCreate(root: HTMLElement): void {
 
   const el = (id: string) => root.querySelector<HTMLElement>(`#${id}`)!;
   const form = root.querySelector<HTMLFormElement>("#create-form")!;
+  let busy = false;
   const page: Page = {
     form,
     confirm: el("confirm"),
     result: el("result"),
-    busy: false,
+    get busy() {
+      return busy;
+    },
+    set busy(on: boolean) {
+      setSigning((busy = on)); // the dashboard won't switch wallets meanwhile
+    },
+    onCreated,
     show: (step) => {
-      document.body.dataset.step = step; // from the summary on, only that card is shown (style.css)
+      document.body.dataset.step = step; // which step is on screen
       el("form-step").hidden = step !== "form"; // the summary names the wallet itself
       el("confirm").hidden = step !== "confirm";
       el("result").hidden = step !== "result";
     },
   };
 
-  const card = mountWalletCard(el("wallet-body"), {
-    onChange: (state) => {
-      // Another wallet, network or balance while reading the summary: back to the form, to look again.
-      if (!page.confirm.hidden && !page.busy) page.show("form");
-      updateForm(form, state);
-      updateSetup(root, state);
-    },
-  });
+  const onWallet = (state: WalletState) => {
+    // Another wallet, network or balance while reading the summary: back to the form, to look again.
+    if (!page.confirm.hidden && !page.busy) page.show("form");
+    updateForm(form, state);
+    updateSetup(root, state);
+  };
   setupCard = card;
+  card.listen(onWallet);
+  onWallet(card.state);
   const refreshForm = () => {
     updateForm(form, card.state);
     updatePreview(root);
@@ -123,7 +135,7 @@ export function renderCreate(root: HTMLElement): void {
     review(page, card);
   });
   refreshForm();
-  offerUnfinished(el("unfinished"), page);
+  offerUnfinished(document.querySelector<HTMLElement>("#unfinished")!, page);
 }
 
 type Page = {
@@ -132,6 +144,7 @@ type Page = {
   result: HTMLElement;
   /** True from the tap on "Lock …" until the ending is known. */
   busy: boolean;
+  onCreated: () => void;
   show: (step: "form" | "confirm" | "result") => void;
 };
 
@@ -173,6 +186,12 @@ function updateSetup(root: HTMLElement, state: WalletState): void {
   const { wallet, usdc } = state;
   action.innerHTML = "";
   line.hidden = true;
+  // Only on screen when there is something to do or to know (the sidebar shows the wallet itself).
+  el("wallet-card").hidden = !wallet || !(state.note || state.usdcFailed || (usdc && usdc.kind !== "ok") || !done.hidden);
+  if (wallet && (state.note || state.usdcFailed)) {
+    line.textContent = state.note ?? "Could not read your balance. Check your internet, then tap Refresh.";
+    line.hidden = false;
+  }
   if (wallet?.address !== setupDoneFor) done.hidden = true; // a ✓ from another wallet no longer applies
   const card = setupCard;
   if (!card || !wallet || !state.networkOk || !usdc || usdc.kind === "ok") return;
@@ -245,7 +264,7 @@ function updateForm(form: HTMLFormElement, state: WalletState): void {
   let enabled = checked.ok;
   if (!state.wallet) [label, enabled] = ["Connect a wallet first", false];
   else if (!state.networkOk) [label, enabled] = ["Switch your wallet to Testnet", false];
-  else if (usdcBalance(state) === undefined) [label, enabled] = ["Set up your wallet first (step 1)", false];
+  else if (usdcBalance(state) === undefined) [label, enabled] = [state.usdc || state.usdcFailed ? "Set up your wallet first" : "Checking your wallet…", false];
   button.textContent = label;
   button.disabled = !enabled;
 }
@@ -266,7 +285,7 @@ function review(page: Page, card: WalletCard): void {
   page.confirm.innerHTML = `
     <div data-f="cover"></div>
     <div class="step-body">
-    <h2>3. Check and confirm</h2>
+    <h2>Check and confirm</h2>
     <p class="big-amount"><span data-f="total"></span> USDC</p>
     <p class="center muted">will be locked from your wallet <span data-f="wallet"></span></p>
     <dl class="summary">
@@ -445,11 +464,11 @@ function showResult(page: Page, lifafaId: bigint, txHash: string, total: bigint,
     <p class="center"><strong><span data-f="total"></span> USDC</strong> is locked. Share this link with your group:</p>
     <input class="share-link" data-f="link" readonly aria-label="Share link" />
     <button type="button" class="btn btn-wide btn-claim" data-f="copy">Copy link</button>
-    <p class="note small">Keep this link. You need it to take back what is left after the lifafa closes.</p>
+    <p class="note small">You can always find this in <a href="#sent">Sent</a>, and take back what is left there after it closes. Links copied there don't include your greeting.</p>
     <p class="small link-row">
       <a data-f="open" target="_blank" rel="noopener">Open the link</a>
       <a data-f="tx" target="_blank" rel="noopener">View transaction</a>
-      <a href="/">Send another</a>
+      <a href="#send" data-f="again">Send another</a>
     </p>
     </div>
   `;
@@ -476,6 +495,10 @@ function showResult(page: Page, lifafaId: bigint, txHash: string, total: bigint,
     setTimeout(() => (copy.textContent = "Copy link"), 2000);
   });
 
+  f("again").addEventListener("click", () => page.show("form"));
+
+  rememberCreated(lifafaId, cover, txHash); // number, cover and transaction only: never the greeting
   page.show("result");
+  page.onCreated();
   card.scrollIntoView({ block: "start", behavior: "instant" });
 }

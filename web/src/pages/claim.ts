@@ -26,6 +26,7 @@ import {
   type ClaimResult,
   type Lifafa,
 } from "../lifafa";
+import { rememberWalletKind } from "../knownWallet";
 import { shareBar } from "../shareBar";
 import { successPanel } from "../success";
 import { setBusy, skeleton } from "../loading";
@@ -106,6 +107,11 @@ function showSuccess(root: HTMLElement, panel: HTMLElement): void {
   panel.querySelector<HTMLElement>(".won-title")?.focus({ preventScroll: true }); // screen readers read it out
 }
 
+/** A wallet is connected: offer its dashboard. The claim itself stays on this page. */
+function showMyLifafas(root: HTMLElement): void {
+  root.querySelector<HTMLElement>(".my-lifafas")!.hidden = false;
+}
+
 let reloadLifafa: () => Promise<void> = async () => undefined;
 let claimedBy: string | undefined; // the address that claimed on this page
 
@@ -134,7 +140,7 @@ function draw(card: HTMLElement, lifafaId: bigint, l: Lifafa): ClaimView {
     put("sender").title = l.sender;
     put("amount").textContent = formatUsdc(l.amount_per_share);
     put("status").classList.toggle("status-open", view.kind === "open");
-    if (view.kind !== "open") put("action").innerHTML = `<a class="btn btn-secondary" href="/">Send your own lifafa</a>`;
+    if (view.kind !== "open") put("action").innerHTML = `<a class="btn btn-secondary" href="/dashboard#send">Send your own lifafa</a>`;
   }
   const { status, closes, detail } = describe(view, l);
   const set = (name: string, text: string) => {
@@ -176,6 +182,7 @@ function startClaimer(root: HTMLElement, section: HTMLElement, lifafaId: bigint,
       m.mountPasskeyCard(passkeyBody, {
         lifafaId,
         useWalletApp,
+        onWallet: () => showMyLifafas(root),
         onClaimed: (wallet, panel) => {
           claimedBy = wallet;
           showSuccess(root, panel);
@@ -190,7 +197,10 @@ function startClaimer(root: HTMLElement, section: HTMLElement, lifafaId: bigint,
     });
   walletCard = mountWalletCard(section.querySelector<HTMLElement>("#wallet-body")!, {
     onChange: (state) => {
-      if (state.wallet) useWalletApp(); // connected before, or from the header
+      if (state.wallet) {
+        useWalletApp(); // connected before, or from the header
+        showMyLifafas(root);
+      }
       void runChecks(state, ui, lifafaId, sender, amount);
     },
   });
@@ -289,6 +299,7 @@ function showClaimButton(ui: ClaimerUi, wallet: ConnectedWallet, lifafaId: bigin
   const succeeded = async (result: ClaimResult): Promise<void> => {
     ui.notice.hidden = true;
     claimedBy = wallet.address;
+    rememberWalletKind("app"); // used last: the dashboard opens with it
     ui.action.innerHTML = "";
     ui.line.hidden = true;
     // Who paid the network fee (sponsor, or the user when the sponsor wasn't available).

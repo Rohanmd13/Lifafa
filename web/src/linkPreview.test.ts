@@ -30,6 +30,7 @@ describe("link previews", () => {
 
   it("vercel.json sends new and old links to the right page, for exactly our covers", () => {
     expect(vercel.rewrites).toEqual([
+      { source: "/dashboard", destination: "/index.html" },
       { source: `/l/:id/:cover(${ids})`, destination: "/c/:cover.html" },
       { source: "/l/:id", has: [{ type: "query", key: "cover", value: `(?<cover>${ids})` }], destination: "/c/:cover.html" },
       { source: "/l/:id", destination: "/index.html" },

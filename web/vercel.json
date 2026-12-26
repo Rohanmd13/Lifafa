@@ -6,6 +6,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/dashboard",
+      "destination": "/index.html"
+    },
+    {
       "source": "/l/:id/:cover(classic|shagun|birthday|diwali|rakhi|holi|eid|christmas)",
       "destination": "/c/:cover.html"
     },

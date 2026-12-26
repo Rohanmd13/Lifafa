@@ -1,6 +1,6 @@
 // Vercel Web Analytics: how many visits, from which kind of device and country. No cookies.
 // Vercel's script would send the whole page address, INCLUDING the greeting after "#" and the lifafa's
-// number. So every address is replaced here first: Vercel only ever learns "home", "claim page" or "other".
+// number. So every address is replaced here first: Vercel only ever learns "home", "dashboard", "claim page" or "other".
 // Runs only on the hosted site, after the page has loaded, and never delays or breaks anything.
 import { inject } from "@vercel/analytics";
 import { parseRoute } from "./router";
@@ -9,7 +9,7 @@ import { parseRoute } from "./router";
 export function publicAddress(href: string): string {
   const u = new URL(href);
   const page = parseRoute(u.pathname).page;
-  return `${u.origin}${page === "create" ? "/" : page === "claim" ? "/l" : "/other"}`;
+  return `${u.origin}${page === "create" ? "/" : page === "claim" ? "/l" : page === "dashboard" ? "/dashboard" : "/other"}`;
 }
 
 /** Vercel asks this before sending anything. Page views only; null = send nothing. */

@@ -21,7 +21,11 @@ fingerprint or face. Anyone who asks for a secret key or recovery phrase is tryi
 - **Browser:** only our own scripts may run, only the testnet services we use may be contacted, and other sites
   can't put Lifafa inside their page (`web/vercel.json`).
 - **Data:** no server of ours, no database, no names or phone numbers. The browser keeps which wallet you use and, until a
-  new lifafa is confirmed, its transaction hash, total and cover.
+  new lifafa is confirmed, its transaction hash, total and cover. For lifafas made on this device it also keeps the
+  number, cover and transaction hash, so "My lifafas" can show them ("Clear history on this device" removes these).
+  The greeting is never saved.
+- **"My lifafas" (`/dashboard`):** read from the contract's public storage. Amounts and statuses are never taken from
+  events or from this device. Anyone can read the same data for any wallet: that is how a public network works.
 
 ## Outside hosts
 
@@ -44,7 +48,7 @@ own site: Google Fonts is not used. The libraries also contain addresses the app
 Stellar's Mainnet Horizon); these are blocked.
 
 **Visit counts (Vercel Web Analytics).** No cookies, and nothing that names a person. Vercel sees the kind of page (home,
-claim page or other), the site you came from, and the general country, browser and device type. Its script would normally
+dashboard, claim page or other), the site you came from, and the general country, browser and device type. Its script would normally
 send the full address; `web/src/analytics.ts` removes the lifafa number, cover, options and greeting first. Wallet
 addresses and amounts are never sent. The script comes from our own address, so the security rules did not need loosening.
 
@@ -62,6 +66,11 @@ address, which on the live site is `lifafa-orcin.vercel.app`.
   refuses a signature that is not for testnet.
 - **A fingerprint wallet belongs to the site address** `lifafa-orcin.vercel.app` and to the passkey on your
   device or password manager. If the passkey is deleted, that wallet can't be opened.
+- **"My lifafas" reads every lifafa in the contract** (up to 200 per request). That is fine for a small testnet
+  contract. A busy one would need an indexer, because each visit would get slower.
+- **Older lifafas drop out of "My lifafas".** The network archives stored records some time after a lifafa closes
+  (about a week). They are left out of the lists, and the page says so. Their own links still open, and money the sender
+  didn't take back is still in the contract.
 - **Dependencies:** `npm audit` lists open findings inside the wallet libraries, with no compatible fix yet.
   `cargo audit` findings are in build and test tools, not in the deployed contract.
 

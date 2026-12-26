@@ -17,8 +17,11 @@ export function successPanel({ kind, title, lines, txHash }: Success): HTMLEleme
     <div class="won-art">${kind === "claim" ? confetti() : ""}${envelope()}</div>
     <h1 class="won-title" tabindex="-1"></h1>
     <p class="won-text"></p>
-    <a class="btn btn-ink btn-wide" href="/">Send your own lifafa</a>
-    <a class="won-tx" data-f="tx" target="_blank" rel="noopener">View transaction</a>
+    <a class="btn btn-ink btn-wide" href="/dashboard#send">Send your own lifafa</a>
+    <p class="won-links">
+      <a href="/dashboard#${kind === "claim" ? "received" : "sent"}">My lifafas</a>
+      <a data-f="tx" target="_blank" rel="noopener">View transaction</a>
+    </p>
   `;
   box.querySelector(".won-title")!.textContent = title;
   box.querySelector(".won-text")!.textContent = lines.filter(Boolean).join(" ");

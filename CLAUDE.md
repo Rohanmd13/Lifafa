@@ -21,8 +21,11 @@ from WhatsApp AND Telegram; Deliverable 2/3 evidence includes screenshots and a 
 - Contract has NO admin key, NO upgrade function, NO fee logic.
 - Shares are always EQUAL and set by the sender. No random amounts (it is a gift, not a lottery).
 - Lifafa runs no backend, holds no signing keys, stores no personal data (no names, phones, chat info).
-- Do not add features outside the SOW (no Telegram bot, no INR cash-out, no sender-approval mode,
-  no claim history) — those are later phases.
+- Do not add features outside the SOW (no Telegram bot, no INR cash-out, no sender-approval mode) — those
+  are later phases.
+- One approved extra beyond the SOW (Rohan, 2026-12-26): a simple sent/received history at `/dashboard`, read
+  from the contract. Still out: INR values and any ₹50,000 reminder. Amounts and statuses are only shown when
+  read from the chain; the greeting is never saved.
 
 ## Deliverable 1 — Soroban contract (Week 1)
 Functions:

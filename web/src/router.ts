@@ -1,5 +1,6 @@
 // Very small path router: one index.html, the URL path decides the page.
 //   /         -> create page
+//   /dashboard       -> my lifafas (#overview, #send, #sent, #received)
 //   /l/<id>          -> claim page for lifafa <id> (id is a whole number)
 //   /l/<id>/<cover>  -> the same, with a festival cover (covers.ts; an unknown one shows Classic)
 //   anything else -> not found
@@ -9,6 +10,7 @@ import { greetingHash } from "./greeting";
 
 export type Route =
   | { page: "create" }
+  | { page: "dashboard" }
   | { page: "claim"; lifafaId: bigint }
   | { page: "notFound" };
 
@@ -19,6 +21,8 @@ export function parseRoute(pathname: string): Route {
   if (path === "/" || path === "/index.html") {
     return { page: "create" };
   }
+
+  if (path === "/dashboard") return { page: "dashboard" };
 
   const match = /^\/l\/(\d{1,20})(?:\/[A-Za-z0-9-]{1,30})?$/.exec(path);
   if (match) {

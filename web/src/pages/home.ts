@@ -1,7 +1,7 @@
-// The home page around the create form, as in design/lifafa-modern-design.html. Text and shapes only, no
-// wallet code, so it appears fast. The form itself (create.ts) loads right after and fills #send-body.
+// The home page. Text and pictures only, no wallet code, so it appears fast. Sending and "my lifafas" are on
+// /dashboard.
 // The names and messages in the hero picture are made up: decoration only, never data about real people.
-import { skeleton } from "../loading";
+import { loadPendingCreate } from "../pendingCreate";
 import { fingerprint } from "../scenes";
 import { shareBar } from "../shareBar";
 
@@ -30,12 +30,12 @@ const hero = `
 export function renderHome(root: HTMLElement): void {
   root.innerHTML = `
     <div class="wrap">
-    <section class="unfinished" hidden id="unfinished-wrap"><div class="card" id="unfinished" hidden></div></section>
+    ${loadPendingCreate() ? `<p class="unfinished note">A lifafa you approved here wasn't confirmed yet. <a href="/dashboard#send">Check it now</a></p>` : ""}
     <section class="hero">
       <div class="hero-text">
         <h1>One link.<br />A share for everyone.</h1>
         <p class="lead">Drop money in the group chat. The first people to claim each get an equal share, with just a fingerprint.</p>
-        <p class="hero-buttons"><a class="btn" href="#send">Send a lifafa</a><a class="btn btn-secondary" href="#how">See how it works</a></p>
+        <p class="hero-buttons"><a class="btn" href="/dashboard#send">Send a lifafa</a><a class="btn btn-secondary" href="#how">See how it works</a></p>
       </div>
       ${hero}
     </section>
@@ -58,8 +58,6 @@ export function renderHome(root: HTMLElement): void {
       </ol>
     </section>
 
-    <section class="send" id="send"><div id="send-body"><h2>Make your lifafa</h2></div></section>
-
     <section class="pair-tiles" id="safety">
       <div class="big-tile tile-ink">
         <h2>We can’t touch your money</h2>
@@ -77,5 +75,4 @@ export function renderHome(root: HTMLElement): void {
     </section>
     </div>
   `;
-  root.querySelector("#send-body")!.append(skeleton("Loading the form…", 5));
 }

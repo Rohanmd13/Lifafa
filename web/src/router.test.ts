@@ -7,6 +7,12 @@ describe("parseRoute", () => {
     expect(parseRoute("/index.html")).toEqual({ page: "create" });
   });
 
+  it("shows the dashboard at /dashboard", () => {
+    expect(parseRoute("/dashboard")).toEqual({ page: "dashboard" });
+    expect(parseRoute("/dashboard/")).toEqual({ page: "dashboard" });
+    expect(parseRoute("/dashboard/x")).toEqual({ page: "notFound" });
+  });
+
   it("shows the claim page at /l/<id>", () => {
     expect(parseRoute("/l/0")).toEqual({ page: "claim", lifafaId: 0n });
     expect(parseRoute("/l/42")).toEqual({ page: "claim", lifafaId: 42n });

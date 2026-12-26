@@ -7,6 +7,7 @@ describe("what Vercel Analytics may see", () => {
     expect(publicAddress(`${S}/`)).toBe(`${S}/`);
     expect(publicAddress(`${S}/#safety`)).toBe(`${S}/`);
     expect(publicAddress(`${S}/l/11/diwali?debug=1&sponsor=off#g=Happy%20Diwali%20Nani`)).toBe(`${S}/l`);
+    expect(publicAddress(`${S}/dashboard#sent`)).toBe(`${S}/dashboard`);
     expect(publicAddress(`${S}/l/11?cover=eid`)).toBe(`${S}/l`);
     expect(publicAddress(`${S}/someone@example.com?x=1`)).toBe(`${S}/other`);
   });

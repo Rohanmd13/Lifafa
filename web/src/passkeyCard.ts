@@ -17,6 +17,7 @@ import { config } from "./config";
 import { noteDebugError } from "./debugLine";
 import { feeLine, reportFee } from "./feeSponsor";
 import { formatUsdc, shortAddress } from "./format";
+import { rememberWalletKind } from "./knownWallet";
 import { setBusy, skeleton } from "./loading";
 import { claimWithPasskey } from "./passkeyClaim";
 import { passkeyWallets, passkeysSupported, type PasskeyOutcome, type PasskeyWallet } from "./passkeyWallet";
@@ -27,6 +28,10 @@ export interface PasskeyCardOptions {
   lifafaId?: bigint;
   /** Called after a successful claim (the page re-reads the lifafa). */
   onClaimed?: (wallet: string, panel: HTMLElement) => void;
+  /** A wallet is open (made, reopened, or found again). `asked`: the person just chose it here. */
+  onWallet?: (wallet: PasskeyWallet, asked: boolean) => void;
+  /** Always show the choices first, and always ask for the fingerprint: for choosing another wallet. */
+  fresh?: boolean;
   /** Opens the "wallet app" part of the page, which is folded away at first. */
   useWalletApp?: () => void;
 }
@@ -80,7 +85,7 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
       </div>
       ${copyLinkExtra}
       ${retry ? `<p class="small"><a href="#" data-f="retry">Try ${faceId} anyway</a></p>` : ""}
-      <p class="muted small">Or claim with a wallet app below.</p>
+      <p class="muted small">Or use a wallet app below.</p>
     `;
     box.querySelector<HTMLElement>('[data-f="msg"]')!.textContent = openElsewhereMessage(info, true);
     const chrome = box.querySelector<HTMLAnchorElement>('[data-f="chrome"]');
@@ -114,7 +119,9 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
     return false;
   };
 
-  const showWallet = (wallet: PasskeyWallet): void => {
+  const showWallet = (wallet: PasskeyWallet, asked = false): void => {
+    if (asked) rememberWalletKind("passkey");
+    options.onWallet?.(wallet, asked);
     box.innerHTML = `
       <p class="done">Your Lifafa wallet: <span data-f="addr"></span></p>
       <p class="small"><a data-f="link" target="_blank" rel="noopener">See it on stellar.expert (testnet) ↗</a></p>
@@ -170,6 +177,7 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
         ],
         txHash: out.txHash,
       });
+      rememberWalletKind("passkey"); // used last: the dashboard opens with it
       if (options.onClaimed) options.onClaimed(wallet.contractId, panel);
       else area.replaceChildren(panel);
     });
@@ -209,7 +217,7 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
       busy.textContent = waitText;
       busy.hidden = false;
       const outcome = await action();
-      if (outcome.ok) return showWallet(outcome.wallet);
+      if (outcome.ok) return showWallet(outcome.wallet, true);
       showChoices(outcome); // shows the message, or the "open in Safari" note when blocked
     };
     box.querySelector('[data-f="create"]')!.addEventListener("click", () =>
@@ -219,12 +227,13 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
       ),
     );
     box.querySelector('[data-f="reconnect"]')!.addEventListener("click", () =>
-      void run(passkeyWallets.reconnect, "Follow the fingerprint / Face ID / Windows Hello prompt…"),
+      void run(() => passkeyWallets.reconnect(options.fresh), "Follow the fingerprint / Face ID / Windows Hello prompt…"),
     );
   };
 
   // Start. In an iPhone app's built-in browser (by user agent), Face ID never appears: say so straight away.
   if (passkeysBlockedHere(info)) return showOpenElsewhere(() => showChoices());
+  if (options.fresh) return showChoices();
   // Otherwise reopen the wallet this browser used last (no prompt), else show the two buttons.
   box.replaceChildren(skeleton("Checking for a fingerprint wallet…"));
   void passkeyWallets.restore().then((wallet) => (wallet ? showWallet(wallet) : showChoices()));

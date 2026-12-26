@@ -33,6 +33,7 @@ export function renderClaimShell(root: HTMLElement, lifafaId: bigint): void {
           </section>
 
           <section id="takeback-section" hidden></section>
+          <p class="my-lifafas" hidden><a href="/dashboard">My lifafas</a></p>
         </div>
         <section id="success" hidden></section>
       </div>

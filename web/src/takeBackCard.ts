@@ -5,7 +5,7 @@
 import { feeLine, reportFee } from "./feeSponsor";
 import { formatUsdc } from "./format";
 import { refundLifafa, simulateRefund, type RefundResult } from "./lifafa";
-import { setBusy, skeleton } from "./loading";
+import { setBusy, setSigning, skeleton } from "./loading";
 import { showPending } from "./pendingTx";
 import { TxNotConfirmedError } from "./sendTx";
 import { successPanel } from "./success";
@@ -16,7 +16,7 @@ import {
   takeBackMessage,
   type TakeBackStatus,
 } from "./takeBackCheck";
-import { mountWalletCard, type WalletState } from "./walletCard";
+import { mountWalletCard, type WalletCard, type WalletState } from "./walletCard";
 import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "./walletSync";
 
 export type TakeBackOptions = {
@@ -26,12 +26,14 @@ export type TakeBackOptions = {
   onChanged: () => Promise<void>;
   /** The money is back: show this panel. */
   onDone: (panel: HTMLElement) => void;
+  /** The dashboard already has a wallet card: use that one instead of a second. */
+  card?: WalletCard;
 };
 
-export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onChanged, onDone }: TakeBackOptions): void {
+export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onChanged, onDone, card: shared }: TakeBackOptions): () => void {
   section.innerHTML = `
-    <h2>Are you the sender?</h2>
-    <p class="muted small" data-f="intro">Connect the wallet you sent this lifafa from to take back the unclaimed money.</p>
+    <h2>${shared ? `Take back lifafa #${lifafaId}` : "Are you the sender?"}</h2>
+    <p class="muted small" data-f="intro"${shared ? " hidden" : ""}>Connect the wallet you sent this lifafa from to take back the unclaimed money.</p>
     <div data-f="wallet"></div>
     <p class="claimer-status" data-f="line" hidden></p>
     <div data-f="action"></div>
@@ -60,6 +62,7 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
       return;
     }
     show("Checking this wallet…", "muted");
+    if (shared && state.usdcFailed) return show("Could not read your wallet. Check your internet, then tap Refresh.", "blocked");
     if (!state.usdc) return; // the wallet card is still reading (or shows why it couldn't)
 
     const before = checkTakeBack(state.networkOk, state.usdc, state.wallet.address, sender);
@@ -82,12 +85,13 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
     if (status.kind === "ready") showButton(status.amount);
   };
 
-  const card = mountWalletCard(f("wallet"), {
-    onChange: (state) => {
-      err.hidden = true;
-      void check(state);
-    },
-  });
+  const onChange = (state: WalletState) => {
+    err.hidden = true;
+    void check(state);
+  };
+  const card = shared ?? mountWalletCard(f("wallet"), { onChange });
+  const stop = shared?.listen(onChange);
+  if (shared) onChange(shared.state);
 
   function showButton(amount: bigint): void {
     const label = `Take back ${formatUsdc(amount)} USDC`;
@@ -97,6 +101,7 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
     `;
     const button = action.querySelector<HTMLButtonElement>('[data-f="go"]')!;
     const fail = (text: string): void => {
+      setSigning(false);
       button.disabled = false;
       setBusy(button, false);
       button.textContent = label;
@@ -106,6 +111,7 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
     button.textContent = label;
     const succeeded = async (result: RefundResult): Promise<void> => {
       finished = true;
+      setSigning(false);
       run++;
       action.innerHTML = "";
       line.hidden = true;
@@ -116,6 +122,7 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
     };
     button.addEventListener("click", async () => {
       button.disabled = true;
+      setSigning(true);
       setBusy(button, true);
       button.textContent = "Checking your wallet…";
       err.hidden = true;
@@ -132,9 +139,11 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
         console.error(e);
         if (finished) return; // the money is back; only a re-read failed
         if (e instanceof TxNotConfirmedError) {
+          setSigning(false); // the wallet has done its part
           showPending(action, e, {
             onConfirmed: (r) => void succeeded({ amount: r.value ?? amount, txHash: r.hash, feeStroops: r.feeStroops }),
             onDidNotHappen: (why) => {
+              setSigning(false);
               showButton(amount);
               err.textContent = `${why} Your money is still in the lifafa, so you can safely try again.`;
               err.hidden = false;
@@ -161,4 +170,9 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
       }),
     );
   }
+
+  return () => {
+    run++;
+    stop?.();
+  };
 }
