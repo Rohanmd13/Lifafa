@@ -2,22 +2,26 @@
 //   1. NextId            how many lifafas exist
 //   2. every Lifafa(id)  sent = the sender is this wallet
 //   3. Claimed(id, me)   received = this record exists
+// Archived lifafas count too. The network archives a record about a week after closing, but RPC still returns its last
+// value, and nobody can change it without restoring it first. So it is the true value, and the money is still there.
 // Events only add dates and transaction links. No amount or status ever comes from an event or this device.
 // Reading every lifafa is fine for a small testnet contract; a busy one needs an indexer (SECURITY.md).
 import { Address, nativeToScVal, rpc, scValToNative, xdr } from "lifafa";
 import { claimView } from "./claimView";
 import { config } from "./config";
-import type { Lifafa } from "./lifafa";
+import { getLifafa, type Lifafa } from "./lifafa";
 
 export const MAX_KEYS = 200; // Stellar RPC's limit for one getLedgerEntries call
 const PARALLEL = 4;
+/** Lifafas RPC gave no record for: how many to ask the contract for, one by one, newest first. */
+export const MAX_ONE_BY_ONE = 20;
 
 export type StoredLifafa = Lifafa & { id: bigint };
 export type WalletHistory = {
   sent: StoredLifafa[]; // newest first
   received: StoredLifafa[];
-  /** Some lifafas are archived by the network (or missing), so they are not in the lists. */
-  older: boolean;
+  /** True where something could not be read, so that list may be incomplete. */
+  unread: { sent: boolean; received: boolean };
 };
 
 export type EntrySource = Pick<rpc.Server, "getLedgerEntries">;
@@ -43,17 +47,17 @@ export const claimedKey = (id: bigint, wallet: string) =>
 
 // ---------- reading ----------
 
-/** Values of the keys that are live now, by position. Archived ones still come back from RPC: they are left out. */
-async function readLive(keys: xdr.LedgerKey[], source: EntrySource): Promise<Map<number, xdr.ScVal>> {
+/** Stored values by position in `keys`, archived ones included. A key RPC has no record for is left out. */
+async function readStored(keys: xdr.LedgerKey[], source: EntrySource): Promise<Map<number, xdr.ScVal>> {
   const out = new Map<number, xdr.ScVal>();
   const position = new Map(keys.map((k, i) => [k.toXDR("base64"), i]));
   const starts = Array.from({ length: Math.ceil(keys.length / MAX_KEYS) }, (_, i) => i * MAX_KEYS);
   for (let i = 0; i < starts.length; i += PARALLEL) {
     const answers = await Promise.all(starts.slice(i, i + PARALLEL).map((s) => source.getLedgerEntries(...keys.slice(s, s + MAX_KEYS))));
-    for (const { entries, latestLedger } of answers) {
+    for (const { entries } of answers) {
       for (const e of entries) {
         const at = position.get(e.key.toXDR("base64"));
-        if (at !== undefined && (e.liveUntilLedgerSeq ?? 0) >= latestLedger) out.set(at, e.val.contractData().val());
+        if (at !== undefined) out.set(at, e.val.contractData().val());
       }
     }
   }
@@ -68,20 +72,40 @@ async function readNextId(source: EntrySource): Promise<bigint> {
   return next ? BigInt(scValToNative(next.val())) : 0n; // no lifafa made yet
 }
 
-export async function readHistory(wallet: string, source: EntrySource = server()): Promise<WalletHistory> {
+type ReadOne = (id: bigint) => Promise<Lifafa>;
+
+/** Ask the contract itself (get_lifafa) for these lifafas, a few at a time. One that fails is left out. */
+async function readOneByOne(ids: bigint[], readOne: ReadOne): Promise<Map<bigint, Lifafa>> {
+  const out = new Map<bigint, Lifafa>();
+  for (let i = 0; i < ids.length; i += PARALLEL) {
+    const some = ids.slice(i, i + PARALLEL);
+    const answers = await Promise.allSettled(some.map(readOne));
+    answers.forEach((a, j) => a.status === "fulfilled" && out.set(some[j], a.value));
+  }
+  return out;
+}
+
+export async function readHistory(wallet: string, source: EntrySource = server(), readOne: ReadOne = getLifafa): Promise<WalletHistory> {
   const next = await readNextId(source);
   const ids = Array.from({ length: Number(next) }, (_, i) => next - 1n - BigInt(i)); // newest first
-  const live = await readLive(ids.map(lifafaKey), source);
+  const stored = await readStored(ids.map(lifafaKey), source);
+  const missing = ids.filter((_, i) => !stored.has(i));
+  const asked = await readOneByOne(missing.slice(0, MAX_ONE_BY_ONE), readOne);
   const all = ids.flatMap((id, i): StoredLifafa[] => {
-    const val = live.get(i);
-    return val ? [{ ...(scValToNative(val) as Lifafa), id }] : [];
+    const val = stored.get(i);
+    const l = val ? (scValToNative(val) as Lifafa) : asked.get(id);
+    return l ? [{ ...l, id }] : [];
   });
   const claimable = all.filter((l) => l.claimed_count > 0);
-  const claimed = await readLive(claimable.map((l) => claimedKey(l.id, wallet)), source);
+  const claimed = await readStored(claimable.map((l) => claimedKey(l.id, wallet)), source);
   return {
     sent: all.filter((l) => l.sender === wallet),
     received: claimable.filter((_, i) => claimed.has(i)),
-    older: all.length < ids.length,
+    unread: {
+      sent: all.length < ids.length,
+      // If RPC has no record of a lifafa, it may have none of its claims either, so "not claimed" isn't certain.
+      received: all.length < ids.length || claimable.some((l, i) => asked.has(l.id) && l.sender !== wallet && !claimed.has(i)),
+    },
   };
 }
 

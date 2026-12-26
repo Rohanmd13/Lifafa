@@ -66,10 +66,17 @@ fee-sponsored claim) in `EVIDENCE.md` at the repo root, with a Stellar explorer 
 - Commit after each working step with a clear message.
 - Never commit secret keys, `.env` files or seed phrases.
 
-## Newest status (2026-12-26, branch `ui-polish`, not merged)
+## Newest status (2026-12-26)
+`ui-polish` was merged and is live (`7e125b4`); Rohan's phone checks passed and Vercel Analytics is on. Branch `final-fixes` followed.
 Design v2 (`design/lifafa-v2`): dashboard at `/dashboard` (Overview, Send, Sent, Received), 3D pictures
 (`npm run art`, then `npm run brand`), loading outlines (`web/src/outlines.ts`). The create form is in the Send tab.
-`main` (live) still has the older design until Rohan merges. The sections below are older history.
+- Old lifafas: `web/src/history.ts` counts archived records too (RPC returns them with `liveUntilLedgerSeq` 0; checked
+  against `get_lifafa` for 0-3 and 7-9). Never filter on `liveUntilLedgerSeq`: that hid money the sender can take back.
+  No record from RPC: `get_lifafa`, newest first, at most 20. "Older lifafas may not appear here" only if a read failed.
+- Chat previews are `web/public/og/<cover>-2.png`: everything inside the middle 630 × 630, no words. If they change again, use a
+  new number (`ogPicture` in `web/linkPreview.ts`) and keep the old files, because chat apps remember pictures by address.
+- Every push to `main` goes live. Release and rollback steps: `docs/RELEASE-CHECKLIST.md`.
+The sections below are older history.
 
 ## Current status (end of 2026-12-15 session; see "NEXT SESSION" below)
 Passkey work for Deliverable 2, testnet only, live at https://lifafa-orcin.vercel.app (fixed production

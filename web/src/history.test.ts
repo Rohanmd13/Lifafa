@@ -1,7 +1,7 @@
 import { Address, nativeToScVal, scValToNative, xdr, type rpc } from "lifafa";
 import { describe, expect, it, vi } from "vitest";
 import {
-  claimedKey, instanceKey, lifafaKey, MAX_KEYS, moneyInLifafas, readEventNotes, readHistory, receivedTotal, sentStatus,
+  claimedKey, instanceKey, lifafaKey, MAX_KEYS, MAX_ONE_BY_ONE, moneyInLifafas, readEventNotes, readHistory, receivedTotal, sentStatus,
   type EntrySource, type EventSource, type StoredLifafa,
 } from "./history";
 import { latestOnly } from "./latest";
@@ -12,6 +12,7 @@ const OTHER = "GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE";
 const PASSKEY = "CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6";
 const NOW = 1_798_000_000;
 const LEDGER = 1000;
+const ALL_READ = { sent: false, received: false };
 
 type L = Partial<Omit<StoredLifafa, "id">> & { live?: number; claimers?: string[]; claimLive?: number };
 const base = { sender: ME, amount_per_share: 10_000_000n, share_count: 5, claimed_count: 0, expires_at: BigInt(NOW + 3600), refunded: false };
@@ -60,7 +61,7 @@ describe("sent and received", () => {
   it("sent = this wallet is the sender; received = its Claimed record exists; newest first", async () => {
     const { source } = chain([{}, { sender: OTHER, claimers: [ME] }, { sender: OTHER, claimers: [PASSKEY] }, { claimers: [OTHER] }, { sender: OTHER }]);
     const mine = await readHistory(ME, source);
-    expect([ids(mine.sent), ids(mine.received), mine.older]).toEqual([[3, 0], [1], false]);
+    expect([ids(mine.sent), ids(mine.received), mine.unread]).toEqual([[3, 0], [1], ALL_READ]);
     const passkey = await readHistory(PASSKEY, source);
     expect([ids(passkey.sent), ids(passkey.received)]).toEqual([[], [2]]);
   });
@@ -69,7 +70,7 @@ describe("sent and received", () => {
     expect((await readHistory(ME, source)).sent[0]).toEqual({ ...base, id: 0n, amount_per_share: 5_000_000n, share_count: 2, claimed_count: 1 });
   });
   it("no lifafas at all", async () => {
-    expect(await readHistory(ME, chain([]).source)).toEqual({ sent: [], received: [], older: false });
+    expect(await readHistory(ME, chain([]).source)).toEqual({ sent: [], received: [], unread: ALL_READ });
   });
   it("a failed read is an error, never an empty list", async () => {
     const source = { getLedgerEntries: async () => Promise.reject(new Error("Failed to fetch")) } as unknown as EntrySource;
@@ -77,21 +78,53 @@ describe("sent and received", () => {
   });
 });
 
-describe("archived entries", () => {
-  it("archived (still returned by RPC) and missing lifafas are skipped, and it says so", async () => {
-    const { source } = chain([{ live: 0 }, { live: LEDGER - 1 }, null, { live: LEDGER }]);
-    const h = await readHistory(ME, source);
-    expect([ids(h.sent), h.older]).toEqual([[3], true]);
+describe("old lifafas", () => {
+  const gone = async () => Promise.reject(new Error("not found"));
+  it("archived ones are listed like any other, and nothing needs asking one by one", async () => {
+    const readOne = vi.fn(gone);
+    const { source } = chain([{ live: 0 }, { live: LEDGER - 1 }, { sender: OTHER, live: 0, claimers: [ME], claimLive: 0 }, {}]);
+    const h = await readHistory(ME, source, readOne);
+    expect([ids(h.sent), ids(h.received), h.unread]).toEqual([[3, 1, 0], [2], ALL_READ]);
+    expect(readOne).not.toHaveBeenCalled();
   });
-  it("an archived Claimed record doesn't count", async () => {
-    expect((await readHistory(ME, chain([{ sender: OTHER, claimers: [ME], claimLive: 0 }]).source)).received).toEqual([]);
+  it("money in an archived, closed lifafa is ready to take back", async () => {
+    const { source } = chain([{ live: 0, expires_at: 1n, claimers: [OTHER] }, { live: 0, expires_at: 1n, refunded: true }]);
+    expect(moneyInLifafas((await readHistory(ME, source)).sent, NOW).takeBack).toEqual({ amount: 40_000_000n, ids: [0n] });
+  });
+  it("RPC has no record: the contract is asked, and nothing is reported missing", async () => {
+    const { source } = chain([null, {}]);
+    const h = await readHistory(ME, source, async () => ({ ...base, expires_at: 1n }));
+    expect([ids(h.sent), h.unread]).toEqual([[1, 0], ALL_READ]);
+  });
+  it("neither works: the rest is still listed, and it says so", async () => {
+    const h = await readHistory(ME, chain([null, {}]).source, gone);
+    expect([ids(h.sent), h.unread]).toEqual([[1], { sent: true, received: true }]);
+  });
+  it("no record of an old claim: only Received may be incomplete", async () => {
+    const h = await readHistory(ME, chain([null]).source, async () => ({ ...base, sender: OTHER, claimed_count: 1 }));
+    expect([h.received, h.unread]).toEqual([[], { sent: false, received: true }]);
+  });
+  it("asks for the newest first, a few at a time, up to the limit", async () => {
+    let busy = 0;
+    let most = 0;
+    const asked: number[] = [];
+    const readOne = async (id: bigint) => {
+      asked.push(Number(id));
+      most = Math.max(most, ++busy);
+      await new Promise((r) => setTimeout(r, 1));
+      busy--;
+      return { ...base };
+    };
+    const h = await readHistory(ME, chain(Array.from({ length: 30 }, () => null)).source, readOne);
+    expect(asked).toEqual(Array.from({ length: MAX_ONE_BY_ONE }, (_, i) => 29 - i));
+    expect([most, h.sent.length, h.unread.sent]).toEqual([4, MAX_ONE_BY_ONE, true]);
   });
 });
 
 it("more than 200 lifafas: read in batches of at most 200, none lost", async () => {
   const { source, sizes } = chain(Array.from({ length: 450 }, (_, i) => (i % 2 ? { sender: OTHER, claimers: [ME] } : { claimers: [OTHER] })));
   const h = await readHistory(ME, source);
-  expect([h.sent.length, h.received.length, h.older]).toEqual([225, 225, false]);
+  expect([h.sent.length, h.received.length, h.unread]).toEqual([225, 225, ALL_READ]);
   expect(Math.max(...sizes)).toBe(MAX_KEYS);
   expect(sizes).toEqual([1, 200, 200, 50, 200, 200, 50]);
   expect(ids(h.sent).slice(0, 2)).toEqual([448, 446]);

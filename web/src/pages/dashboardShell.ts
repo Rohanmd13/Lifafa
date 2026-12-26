@@ -67,6 +67,7 @@ export function renderDashboardShell(root: HTMLElement): void {
         </div>
         <div class="list-head"><h2 data-f="recent-title">Lifafas you sent</h2><a data-f="recent-all" href="#sent">See all</a></div>
         ${list("recent", 4)}
+        <p class="muted small" data-older="sent" hidden>Older lifafas may not appear here. Their own links still open.</p>
       </section>
 
       <section class="pane" id="pane-send">
@@ -83,7 +84,7 @@ export function renderDashboardShell(root: HTMLElement): void {
         <div class="pane-head"><h1>Sent</h1>${refresh}</div>
         <p class="muted small">“Copy link” here has no greeting: greetings are only in the link you shared first.</p>
         ${list("sent", 4)}
-        <p class="muted small older" hidden>Older lifafas may not appear here. Their own links still open.</p>
+        <p class="muted small" data-older="sent" hidden>Older lifafas may not appear here. Their own links still open.</p>
         <p class="muted small">Covers and transaction links of lifafas you made here are kept on this device only.
           <button type="button" class="text-button" data-do="clear">Clear history on this device</button></p>
       </section>
@@ -92,8 +93,8 @@ export function renderDashboardShell(root: HTMLElement): void {
         <div class="pane-head"><h1>Received</h1>${refresh}</div>
         <div class="stat stat-wide"><p class="stat-label">Received in total</p><p class="stat-value" data-value="received">${sk(3.6)}</p></div>
         ${list("received", 4)}
-        <p class="muted small older" hidden>Older lifafas may not appear here.</p>
-        <p class="muted small">Read live from the contract. Very old claims may no longer show here.</p>
+        <p class="muted small" data-older="received" hidden>Older lifafas may not appear here.</p>
+        <p class="muted small">Read live from the contract.</p>
       </section>
 
       <section class="pane" id="pane-takeback">
