@@ -14,6 +14,7 @@
     "bindings:generate": "stellar contract bindings typescript --network testnet --contract-id CC36252ASJETXEMRK5KDPCIVRG7T3FGIVHSNBNMC7J77HFMWFJTHYCFV --output-dir packages/lifafa --overwrite",
     "bindings:build": "npm --prefix packages/lifafa ci && npm --prefix packages/lifafa run build",
     "check:testnet": "vitest run src/config.test.ts src/deploy.test.ts",
+    "art": "node scripts/make-art.mjs",
     "brand": "node scripts/make-brand.mjs"
   },
   "devDependencies": {

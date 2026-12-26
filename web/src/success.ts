@@ -1,6 +1,6 @@
 // The full panel shown after a claim or a Take back that is confirmed on the network.
 import { config } from "./config";
-import { confetti, envelope } from "./scenes";
+import { picture } from "./coverArt";
 
 export type Success = {
   kind: "claim" | "takeback";
@@ -14,7 +14,7 @@ export function successPanel({ kind, title, lines, txHash }: Success): HTMLEleme
   const box = document.createElement("div");
   box.className = `won won-${kind}`;
   box.innerHTML = `
-    <div class="won-art">${kind === "claim" ? confetti() : ""}${envelope()}</div>
+    <div class="won-art">${picture("hero", { className: "won-picture" })}</div>
     <h1 class="won-title" tabindex="-1"></h1>
     <p class="won-text"></p>
     <a class="btn btn-ink btn-wide" href="/dashboard#send">Send your own lifafa</a>

@@ -3,6 +3,7 @@
 // the same app, only with that cover's title, text and picture (public/og/<cover>.png).
 // vercel.json sends /l/<id>/<cover> (and older ?cover= links) to those files. No server or edge function.
 import type { Plugin } from "vite";
+import { CLAIM_SIZES, srcset } from "./src/coverArt.ts";
 import { COVERS, coverById, type CoverId } from "./src/covers.ts";
 
 const LIVE_HOST = "lifafa-orcin.vercel.app";
@@ -36,6 +37,10 @@ export function previewTags(id: CoverId, origin: string): string {
   return tags.map(([kind, name, value]) => `<meta ${kind}="${name}" content="${attr(value)}" />`).join("\n    ");
 }
 
+/** The claim page's big picture is known from the address, so the browser can fetch it before the app starts. */
+export const coverPreload = (id: CoverId): string =>
+  `<link rel="preload" as="image" type="image/webp" imagesrcset="${srcset(id)}" imagesizes="${CLAIM_SIZES}" fetchpriority="high" />`;
+
 export function linkPreviews(): Plugin {
   const origin = siteOrigin(process.env);
   return {
@@ -48,7 +53,7 @@ export function linkPreviews(): Plugin {
       const html = String(index.source);
       if (!html.includes(OG_PLACEHOLDER)) throw new Error(`link previews: ${OG_PLACEHOLDER} is missing from index.html`);
       const page = (id: CoverId) => html.replace(OG_PLACEHOLDER, () => previewTags(id, origin));
-      for (const c of COVERS) this.emitFile({ type: "asset", fileName: `c/${c.id}.html`, source: page(c.id) });
+      for (const c of COVERS) this.emitFile({ type: "asset", fileName: `c/${c.id}.html`, source: page(c.id).replace("</head>", () => `  ${coverPreload(c.id)}\n  </head>`) });
       index.source = page("classic");
     },
   };

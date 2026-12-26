@@ -59,6 +59,11 @@ Note: when the contract rejects a call, the bindings' `tx.result` does **not** t
 an empty error object. `src/lifafa.ts` checks the simulation first and throws the real contract
 error (e.g. `Error(Contract, #5)` = `NotFound`).
 
+## Changing the pictures
+
+The covers, hero and steps are 3D pictures. The originals are in `design/lifafa-v2/images`. After changing one, run
+`npm run art` (makes the three sizes in `public/art`) and then `npm run brand` (link previews and the X banner).
+
 ## Changing the logo
 
 The logo and icons are used only from `public/brand/`. To change them everywhere:

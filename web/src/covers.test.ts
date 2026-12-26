@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { coverArt } from "./coverArt";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { picture, thumbnail, WIDTHS } from "./coverArt";
 import { coverById, coverFromAddress, COVERS } from "./covers";
 import { parseRoute, shareLink } from "./router";
 
@@ -29,16 +30,17 @@ describe("covers", () => {
     expect(from("/l/11?debug=1&cover=Holi&sponsor=off")).toBe("holi");
   });
 
-  it("each cover has its own drawing: plain shapes only, no images, links, scripts, styles or ids", () => {
-    const all = COVERS.map((c) => coverArt(c.id));
-    expect(new Set(all).size).toBe(COVERS.length);
-    for (const svg of all) {
-      expect(svg).toMatch(/^<svg [^>]*viewBox="0 0 380 270"/);
-      expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', "")).not.toMatch(
-        /<image|<use|<script|<style|<foreignObject|style=|href|url\(|https?:|\sid=|\son\w+=/i,
-      );
-      expect(svg).not.toMatch(/NaN|undefined/);
-      expect(svg.length).toBeLessThan(120_000);
+  it("each cover has its own picture in every size, small enough for a phone, with its space reserved", () => {
+    const limit = { 168: 6_000, 640: 30_000, 1120: 60_000 };
+    for (const id of [...COVERS.map((c) => c.id), "hero", "step-fill", "step-share", "step-claim"] as const) {
+      for (const w of WIDTHS) {
+        const file = `public/art/${w}/${id}.webp`;
+        expect(existsSync(file), file).toBe(true);
+        expect(statSync(file).size, file).toBeLessThan(limit[w]);
+        expect(readFileSync(file).subarray(8, 12).toString(), file).toBe("WEBP");
+      }
+      expect(picture(id)).toMatch(/width="1120" height="840"/);
+      expect(thumbnail(id)).toMatch(/width="168" height="126" alt="" loading="lazy"/);
     }
   });
 });

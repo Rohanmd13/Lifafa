@@ -1,12 +1,12 @@
 // The rows of "Sent" and "Received", and their loading outline (same shape and height, so nothing jumps).
 // Everything shown is a number or address read from the contract, or our own words.
-import { coverArt } from "./coverArt";
+import { picture, thumbnail } from "./coverArt";
 import { DEFAULT_COVER, type CoverId } from "./covers";
 import { formatDay, formatTime, formatUsdc, shortAddress } from "./format";
 import { sentStatus, type StoredLifafa } from "./history";
 import { shareBar } from "./shareBar";
 
-const thumb = (cover: CoverId) => `<span class="thumb">${coverArt(cover)}</span>`;
+const thumb = (cover: CoverId) => `<span class="thumb">${thumbnail(cover)}</span>`;
 const people = (l: StoredLifafa) => `${l.claimed_count} of ${l.share_count} claimed`;
 const title = (id: bigint) => `<p class="row-title">Lifafa #${id} <a class="row-tx" data-tx="${id}" target="_blank" rel="noopener" hidden>Receipt</a></p>`;
 
@@ -37,7 +37,7 @@ export function receivedRow(l: StoredLifafa, now: number, cover: CoverId = DEFAU
 }
 
 export const emptyList = (title: string, text: string, canSend: boolean): string => `<div class="empty">
-    <span class="empty-art">${coverArt(DEFAULT_COVER)}</span><h3>${title}</h3><p>${text}</p>${canSend ? `<a class="btn" href="#send">Send a lifafa</a>` : ""}
+    ${picture("hero", { className: "empty-art", sizes: "220px", lazy: true })}<h3>${title}</h3><p>${text}</p>${canSend ? `<a class="btn" href="#send">Send a lifafa</a>` : ""}
   </div>`;
 
 export const readFailed = `<div class="empty" role="alert"><h3>Couldn't read your lifafas</h3><p>Check your internet and try again. Nothing about your lifafas has changed.</p><button type="button" class="btn" data-do="refresh">Retry</button></div>`;

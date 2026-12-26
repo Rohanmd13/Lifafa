@@ -1,6 +1,6 @@
 // Festival covers for a lifafa. The sender picks one on the create page; it travels in the share link
 // (/l/11/diwali) and the claim page shows it. Only decoration: nothing about it is stored in the contract
-// or in a database. An unknown or missing cover shows Classic. The drawings are in coverArt.ts.
+// or in a database. An unknown or missing cover shows Classic. The pictures are in coverArt.ts.
 // The path (not a "?" option) is what lets chat apps show the right preview picture: see vercel.json.
 
 export const COVERS = [

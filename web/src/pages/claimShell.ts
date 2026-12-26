@@ -1,6 +1,6 @@
 // What a claim link shows at once, before the wallet code and the network answer: the cover and
 // greeting (both come from the link) and a shimmering space for the rest. claim.ts fills it in.
-import { coverArt, coverColor } from "../coverArt";
+import { CLAIM_SIZES, picture } from "../coverArt";
 import { GREETING_NOTE } from "../coverCard";
 import { coverFromAddress } from "../covers";
 import { greetingFromHash } from "../greeting";
@@ -11,7 +11,7 @@ export function renderClaimShell(root: HTMLElement, lifafaId: bigint): void {
   const own = greetingFromHash(location.hash);
   root.innerHTML = `
     <div class="wrap claim-grid">
-      <div class="claim-cover" style="background:${coverColor(cover.id)}">${coverArt(cover.id)}<span class="pill">Testnet</span></div>
+      <div class="claim-cover">${picture(cover.id, { sizes: CLAIM_SIZES })}<span class="pill">Testnet</span></div>
       <div class="claim-side">
         <div id="claim-panel">
           <div class="claim-greeting">

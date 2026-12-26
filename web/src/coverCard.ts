@@ -1,6 +1,6 @@
 // The front of a lifafa: the festival cover with the greeting under it.
 // Used by the create page: its preview, the summary and the "ready to share" card.
-import { coverArt } from "./coverArt";
+import { picture } from "./coverArt";
 import { coverById, type CoverId } from "./covers";
 import { cleanGreeting } from "./greeting";
 
@@ -11,7 +11,7 @@ export function coverCard(id: CoverId, greeting = "", showNote = false): HTMLEle
   const own = cleanGreeting(greeting);
   const box = document.createElement("div");
   box.className = "cover-card";
-  box.innerHTML = `<div class="cover">${coverArt(id)}</div><p class="cover-greeting" dir="auto"></p>`; // our own drawing only
+  box.innerHTML = `<div class="cover">${picture(id)}</div><p class="cover-greeting" dir="auto"></p>`; // our own picture only
   box.querySelector(".cover-greeting")!.textContent = own || coverById(id).greeting; // plain text, never HTML
   if (own && showNote) {
     const note = document.createElement("p");
