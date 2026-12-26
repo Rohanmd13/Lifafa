@@ -10,7 +10,7 @@ import { formatUsdc, shortAddress } from "./format";
 import { wireHeaderWallet } from "./headerWallet";
 import { rememberWalletKind } from "./knownWallet";
 import type { SignTransaction } from "./lifafa";
-import { skeleton } from "./loading";
+import { sk, walletOutline } from "./outlines";
 import { getUsdcStatus, type UsdcStatus } from "./usdc";
 import {
   connectWallet,
@@ -98,7 +98,7 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
     `;
     const f = (name: string) => box.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
 
-    f("balance").append(skeleton("Checking…", 1));
+    f("balance").innerHTML = `${sk(5)}<span class="sr-only">Checking…</span>`;
     f("name").textContent = wallet.walletName;
     wireHeaderWallet(box, wallet.address);
     const link = f("address") as HTMLAnchorElement;
@@ -277,7 +277,7 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
   };
 
   // Start: reuse a wallet connected earlier in this browser, else show the Connect button.
-  box.replaceChildren(skeleton("Checking for a connected wallet…"));
+  box.innerHTML = walletOutline();
   void (options.restore === false ? Promise.resolve(undefined) : restoreWallet()).then((saved) => {
     if (saved) {
       connected(saved);

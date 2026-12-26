@@ -16,6 +16,12 @@ describe("home page", () => {
     expect(still).not.toMatch(/animation|transition|@keyframes|scroll-behavior/);
     expect(moving).toContain("@keyframes");
   });
+  it("cards lift and the hero leans only for a real mouse", () => {
+    const css = readFileSync("src/style.css", "utf8");
+    const mouse = css.indexOf("@media (hover: hover) and (pointer: fine)");
+    expect(mouse).toBeGreaterThan(css.indexOf("@media (prefers-reduced-motion: no-preference)"));
+    for (const effect of [".lift:hover", ".btn:active", "rotateY("]) expect(css.indexOf(effect), effect).toBeGreaterThan(mouse);
+  });
   it("no made-up people, chats or claims anywhere: they could be taken for real users", () => {
     const pages = ["pages/home.ts", "pages/create.ts", "pages/claim.ts", "pages/claimShell.ts", "pages/dashboard.ts", "pages/dashboardShell.ts", "success.ts"];
     const text = [...pages.map((f) => readFileSync(`src/${f}`, "utf8")), readFileSync("index.html", "utf8")].join("");

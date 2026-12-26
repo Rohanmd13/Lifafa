@@ -1,8 +1,8 @@
 // The dashboard's frame and loading outline, drawn at once. dashboard.ts (wallet and network code) fills it.
 // Laptop: a sidebar. Phone: the wallet at the top and the tabs at the bottom.
-import { sk, skeletonRows } from "../historyRows";
+import { skeletonRows } from "../historyRows";
 import { knownWallet } from "../knownWallet";
-import { skeleton } from "../loading";
+import { fingerprintOutline, sk } from "../outlines";
 
 export const TABS = [
   { id: "overview", label: "Overview", short: "Overview", icon: "M4 11 L12 4 L20 11 V20 H4 Z" },
@@ -50,7 +50,7 @@ export function renderDashboardShell(root: HTMLElement): void {
         <h1 data-f="connect-title">Connect to see your lifafas</h1>
         <p class="lead">Everything you sent and received, read from the contract. No sign-up.</p>
         <div class="connect-box">
-          <div id="connect-passkey"></div>
+          <div id="connect-passkey">${fingerprintOutline(false, false)}</div>
           <button type="button" class="btn btn-secondary btn-wide" id="connect-app">Use a wallet app</button>
           <p class="muted small center">Freighter (now called Varial), xBull or LOBSTR, set to Testnet. Sending needs a wallet app.</p>
           <p class="error small center" id="connect-error" role="alert" hidden></p>
@@ -105,7 +105,6 @@ export function renderDashboardShell(root: HTMLElement): void {
     </div>
     <nav class="dash-tabs" aria-label="Dashboard tabs">${tabs("short")}</nav>
   `;
-  root.querySelector("#connect-passkey")!.append(skeleton("Getting the wallet buttons ready…", 2));
   showPane(root, tabFromHash(location.hash));
 }
 

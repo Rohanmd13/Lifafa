@@ -1,16 +1,4 @@
-// Loading state: soft shimmering bars. Screen readers still hear the words.
-export function skeleton(text: string, bars = 2): HTMLElement {
-  const box = document.createElement("div");
-  box.className = "skeleton";
-  box.setAttribute("role", "status");
-  const words = document.createElement("span");
-  words.className = "sr-only";
-  words.textContent = text;
-  box.append(words);
-  for (let i = 0; i < bars; i++) box.append(document.createElement("i"));
-  return box;
-}
-
+// Waiting for something the person started. Outlines for the first load are in outlines.ts.
 /** While a tap is being worked on: a shimmer across the button. The button's own words don't change here. */
 export const setBusy = (button: HTMLElement, busy: boolean): void => void button.toggleAttribute("data-busy", busy);
 

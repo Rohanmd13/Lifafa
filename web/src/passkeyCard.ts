@@ -17,8 +17,9 @@ import { config } from "./config";
 import { noteDebugError } from "./debugLine";
 import { feeLine, reportFee } from "./feeSponsor";
 import { formatUsdc, shortAddress } from "./format";
-import { rememberWalletKind } from "./knownWallet";
-import { setBusy, skeleton } from "./loading";
+import { passkeyOpen, rememberWalletKind } from "./knownWallet";
+import { setBusy } from "./loading";
+import { fingerprintOutline } from "./outlines";
 import { claimWithPasskey } from "./passkeyClaim";
 import { passkeyWallets, passkeysSupported, type PasskeyOutcome, type PasskeyWallet } from "./passkeyWallet";
 import { successPanel } from "./success";
@@ -235,6 +236,6 @@ export function mountPasskeyCard(box: HTMLElement, options: PasskeyCardOptions =
   if (passkeysBlockedHere(info)) return showOpenElsewhere(() => showChoices());
   if (options.fresh) return showChoices();
   // Otherwise reopen the wallet this browser used last (no prompt), else show the two buttons.
-  box.replaceChildren(skeleton("Checking for a fingerprint wallet…"));
+  box.innerHTML = fingerprintOutline(passkeyOpen(), options.lifafaId !== undefined);
   void passkeyWallets.restore().then((wallet) => (wallet ? showWallet(wallet) : showChoices()));
 }

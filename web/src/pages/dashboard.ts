@@ -16,10 +16,11 @@ import {
   type Money,
   type WalletHistory,
 } from "../history";
-import { emptyList, readFailed, receivedRow, sentRow, sk, skeletonRows } from "../historyRows";
+import { emptyList, readFailed, receivedRow, sentRow, skeletonRows } from "../historyRows";
 import { knownWallet, passkeyOpen, type WalletKind } from "../knownWallet";
 import { latestOnly } from "../latest";
 import { isSigning, setBusy, setSigning } from "../loading";
+import { sk } from "../outlines";
 import { loadPendingCreate } from "../pendingCreate";
 import { shareLink } from "../router";
 import { mountTakeBackCard } from "../takeBackCard";

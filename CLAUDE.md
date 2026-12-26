@@ -66,6 +66,11 @@ fee-sponsored claim) in `EVIDENCE.md` at the repo root, with a Stellar explorer 
 - Commit after each working step with a clear message.
 - Never commit secret keys, `.env` files or seed phrases.
 
+## Newest status (2026-12-26, branch `ui-polish`, not merged)
+Design v2 (`design/lifafa-v2`): dashboard at `/dashboard` (Overview, Send, Sent, Received), 3D pictures
+(`npm run art`, then `npm run brand`), loading outlines (`web/src/outlines.ts`). The create form is in the Send tab.
+`main` (live) still has the older design until Rohan merges. The sections below are older history.
+
 ## Current status (end of 2026-12-15 session; see "NEXT SESSION" below)
 Passkey work for Deliverable 2, testnet only, live at https://lifafa-orcin.vercel.app (fixed production
 address; passkeys only work there, never on preview links):

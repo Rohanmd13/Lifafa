@@ -124,7 +124,7 @@ describe("rows", () => {
     expect(sentRow(l, NOW)).toContain("1 of 5 claimed");
   });
   it("received: amount and sender always, date only when known", () => {
-    expect(receivedRow(l, NOW)).toContain("+1 USDC");
+    expect(receivedRow(l, NOW).replace(/<[^>]+>/g, "")).toContain("+1 USDC");
     expect(receivedRow(l, NOW)).toMatch(/row-meta">from /);
     expect(receivedRow(l, NOW, "classic", NOW - 86_400 * 3)).toMatch(/row-meta">[^<]+, from /);
   });

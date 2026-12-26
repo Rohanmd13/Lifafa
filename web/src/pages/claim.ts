@@ -29,7 +29,8 @@ import {
 import { rememberWalletKind } from "../knownWallet";
 import { shareBar } from "../shareBar";
 import { successPanel } from "../success";
-import { setBusy, skeleton } from "../loading";
+import { setBusy } from "../loading";
+import { actionOutline, lineOutline } from "../outlines";
 import { showPending } from "../pendingTx";
 import { TxNotConfirmedError } from "../sendTx";
 import { showFriendbotButton, showTrustlineButton, type SetupContext } from "../setupButtons";
@@ -231,6 +232,7 @@ async function runChecks(
   }
   if (!state.usdc) {
     show(line, "Checking this wallet…", "muted");
+    if (!state.usdcFailed) ui.action.innerHTML = actionOutline();
     return;
   }
 
@@ -238,6 +240,7 @@ async function runChecks(
   let status: ClaimerStatus;
   if (before === "dryRun") {
     show(line, "Checking this wallet…", "muted");
+    ui.action.innerHTML = actionOutline();
     try {
       status = statusFromDryRun({ amount: await simulateClaim(lifafaId, wallet.address) });
     } catch (error) {
@@ -248,6 +251,7 @@ async function runChecks(
     status = before;
   }
   if (run !== checkRun) return; // a newer check started; ignore this one
+  ui.action.innerHTML = "";
   show(line, claimerMessage(status, formatUsdc(amount)), status.kind === "ready" ? "ready" : "blocked");
   if (walletCard) {
     const setup: SetupContext = {
@@ -386,7 +390,7 @@ function markDone(ui: ClaimerUi, wallet: ConnectedWallet, text: string, txHash?:
 }
 
 function show(line: HTMLElement, text: string, tone: "muted" | "ready" | "blocked"): void {
-  if (tone === "muted") line.replaceChildren(skeleton(text, 1));
+  if (tone === "muted") line.innerHTML = lineOutline(text); // our own words
   else line.textContent = text;
   line.className = `claimer-status claimer-${tone}`;
   line.hidden = false;

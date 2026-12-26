@@ -2,6 +2,7 @@
 // /dashboard.
 import { picture } from "../coverArt";
 import { loadPendingCreate } from "../pendingCreate";
+import { tiltHero } from "../tilt";
 
 export const REPO_URL = "https://github.com/Rohanmd13/Lifafa";
 // Written out, not read from config.ts, which would pull the Stellar library into the first download.
@@ -9,7 +10,7 @@ export const REPO_URL = "https://github.com/Rohanmd13/Lifafa";
 export const CONTRACT_URL = "https://stellar.expert/explorer/testnet/contract/CC36252ASJETXEMRK5KDPCIVRG7T3FGIVHSNBNMC7J77HFMWFJTHYCFV";
 
 const step = (art: "step-fill" | "step-share" | "step-claim", title: string, text: string) =>
-  `<li class="step">${picture(art, { className: "step-picture", lazy: true })}<h3>${title}</h3><p>${text}</p></li>`;
+  `<li class="step lift">${picture(art, { className: "step-picture", lazy: true })}<h3>${title}</h3><p>${text}</p></li>`;
 
 export function renderHome(root: HTMLElement): void {
   root.innerHTML = `
@@ -50,4 +51,5 @@ export function renderHome(root: HTMLElement): void {
     </section>
     </div>
   `;
+  tiltHero(root.querySelector<HTMLElement>(".hero")!);
 }

@@ -104,7 +104,6 @@ dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
   touch-action: manipulation; /* no double-tap zoom on a payment button */
 }
 .btn:hover:not(:disabled) { background: var(--maroon-deep); }
-.btn:active:not(:disabled) { transform: translateY(1px); }
 .btn-ink { background: var(--ink); }
 .btn-ink:hover:not(:disabled) { background: #3a2328; }
 .btn-secondary { background: var(--panel); color: var(--ink); }
@@ -249,7 +248,8 @@ body[data-view="app"] .connect { display: none; }
 .badge { grid-area: badge; justify-self: end; padding: 5px 11px; border-radius: 99px; background: var(--panel); color: var(--soft); font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
 .badge-open { background: var(--blush); color: var(--maroon); }
 .row-action { grid-area: action; display: flex; justify-content: flex-end; }
-.row-amount { grid-area: amount; font-size: 1.0625rem; font-weight: 800; white-space: nowrap; }
+.row-amount .unit { position: absolute; clip-path: inset(50%); } /* phone: the total above says USDC; still read aloud */
+.row-amount { position: relative; grid-area: amount; font-size: 1.0625rem; font-weight: 800; white-space: nowrap; }
 .empty { padding: 30px 20px 34px; border-radius: 26px; background: var(--panel); text-align: center; }
 .empty-art { display: block; width: 200px; height: auto; margin: 0 auto 8px; }
 .empty p { margin: 8px 0 0; color: var(--soft); }
@@ -277,8 +277,11 @@ body[data-view="app"] .connect { display: none; }
 
 /* Loading outline: a grey bar inside the real line of text, so the height is already right. */
 .sk { display: inline-block; max-width: 100%; height: 0.72em; border-radius: 0.36em; vertical-align: baseline; background: var(--empty); }
+[data-list]:has(.row[aria-hidden]) ~ p { visibility: hidden; } /* how long the list gets is not known yet */
 .sk-btn { width: 96px; height: 44px; border-radius: 14px; }
 .sk-fill { background: var(--empty); }
+.sk-text { color: transparent; -webkit-box-decoration-break: clone; box-decoration-break: clone; background: linear-gradient(transparent 24%, var(--empty) 24% 76%, transparent 76%); }
+.btn.sk-button { background: var(--empty); color: transparent; cursor: default; pointer-events: none; }
 
 /* ---------- claim page. Phone: the cover fills the top, the panel slides over it ---------- */
 @media (max-width: 767px) {
@@ -307,7 +310,7 @@ body[data-view="app"] .connect { display: none; }
 .debug-line { overflow-wrap: anywhere; font-size: 0.8125rem; }
 
 /* ---------- a link that won't open, page not found ---------- */
-body[data-problem] :is(.claim-cover, .claim-greeting) { display: none; }
+body[data-problem] :is(.claim-cover, .claim-greeting, #claim-section, .my-lifafas) { display: none; }
 body[data-problem] .claim-side { margin: 0; padding: 0; }
 .problem { max-width: 620px; margin: 28px auto; padding: 34px 26px 40px; border-radius: 32px; background: var(--panel); text-align: center; }
 .problem-picture { display: block; width: 240px; max-width: 100%; height: auto; margin: 0 auto 8px; }
@@ -326,14 +329,8 @@ body[data-problem] .claim-side { margin: 0; padding: 0; }
 .my-lifafas { margin: 0; text-align: center; font-weight: 700; }
 .my-lifafas a { display: inline-flex; align-items: center; min-height: 44px; }
 
-/* ---------- loading: shimmering bars, or a shimmer across a busy button ---------- */
-.skeleton { display: grid; gap: 12px; }
-.skeleton i { display: block; height: 20px; border-radius: 10px; }
-.skeleton i:nth-of-type(2) { width: 72%; }
-.skeleton i:nth-of-type(3) { height: 54px; border-radius: 16px; }
-.skeleton i:nth-of-type(4) { width: 55%; }
-dd .skeleton { min-width: 90px; max-width: 140px; margin: 0; }
-.skeleton i, .busy-line::before { background: linear-gradient(100deg, var(--panel-deep) 35%, var(--panel) 50%, var(--panel-deep) 65%) 50% 0 / 300% 100%; }
+/* ---------- waiting: a shimmer across a busy button ---------- */
+.busy-line::before { background: linear-gradient(100deg, var(--panel-deep) 35%, var(--panel) 50%, var(--panel-deep) 65%) 50% 0 / 300% 100%; }
 .busy-line::before { content: ""; display: block; height: 8px; border-radius: 4px; margin-bottom: 8px; }
 .btn[data-busy]:disabled { background: linear-gradient(100deg, var(--panel-deep) 35%, var(--panel) 50%, var(--panel-deep) 65%) 50% 0 / 300% 100%; }
 
@@ -344,7 +341,8 @@ dd .skeleton { min-width: 90px; max-width: 140px; margin: 0; }
   .site-header .pill { margin-left: 0; }
   .site-header nav { display: flex; gap: 4px; margin-left: auto; }
   #header-wallet { min-height: 46px; margin: 0 0 0 10px; padding: 0 20px; border-radius: 14px; }
-  body[data-page="claim"] #header-wallet[data-ready] { display: inline-flex; }
+  body[data-page="claim"] #header-wallet { display: inline-flex; min-width: 164px; }
+  body[data-page="claim"] #header-wallet:not([data-ready]) { visibility: hidden; } /* its place is kept */
   .hero-buttons { display: flex; flex-wrap: wrap; gap: 12px; }
   .hero-buttons .btn { min-height: 58px; padding-inline: 28px; }
   .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -393,6 +391,7 @@ dd .skeleton { min-width: 90px; max-width: 140px; margin: 0; }
   .row-sent { grid-template: "thumb main bar badge action" auto / 76px minmax(0, 1.3fr) minmax(0, 1fr) 110px 128px; }
   .row-received { grid-template: "thumb main amount" auto / 76px minmax(0, 1fr) auto; }
   .thumb { width: 76px; height: 60px; }
+  .row-amount .unit { position: static; clip-path: none; }
   .badge { justify-self: start; }
   .toast { bottom: 28px; left: calc(50% + 128px); }
   .connect { margin-top: 60px; }
@@ -441,11 +440,22 @@ dd .skeleton { min-width: 90px; max-width: 140px; margin: 0; }
 
   .hero-text { animation: rise 0.6s ease-out; }
   .hero-art { animation: rise 0.8s ease-out; }
+
+  /* Real mouse pointers only: the hero leans (tilt.ts), cards lift, buttons press. */
+  @media (hover: hover) and (pointer: fine) {
+    .hero-art { perspective: 1000px; }
+    .hero-art img { transition: transform 0.25s ease-out; transform: rotateY(calc(var(--x, 0) * 16deg)) rotateX(calc(var(--y, 0) * -12deg)) translate(calc(var(--x, 0) * 14px), calc(var(--y, 0) * 10px)); }
+    .lift { transition: transform 0.2s ease-out, box-shadow 0.2s ease-out; }
+    .lift:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgb(27 13 16 / 0.09); }
+    .row.lift:hover { transform: translateY(-2px); }
+    .btn { transition: transform 0.12s; }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+  }
   .share-bar i::before { animation: fill 0.35s ease-out calc(0.2s + var(--n, 0) * 0.18s) backwards; }
 
   .won-picture { animation: pop 0.5s ease-out; }
 
-  .sk, .sk-fill { animation: sk 1.3s ease-in-out infinite alternate; }
+  .sk, .sk-fill, .sk-text, .sk-button { animation: sk 1.3s ease-in-out infinite alternate; }
   @keyframes sk { to { opacity: 0.45; } }
-  .skeleton i, .busy-line::before, .btn[data-busy]:disabled { animation: shimmer 1.4s linear infinite; }
+  .busy-line::before, .btn[data-busy]:disabled { animation: shimmer 1.4s linear infinite; }
 }

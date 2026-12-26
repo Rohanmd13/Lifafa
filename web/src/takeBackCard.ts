@@ -5,7 +5,8 @@
 import { feeLine, reportFee } from "./feeSponsor";
 import { formatUsdc } from "./format";
 import { refundLifafa, simulateRefund, type RefundResult } from "./lifafa";
-import { setBusy, setSigning, skeleton } from "./loading";
+import { setBusy, setSigning } from "./loading";
+import { actionOutline, lineOutline } from "./outlines";
 import { showPending } from "./pendingTx";
 import { TxNotConfirmedError } from "./sendTx";
 import { successPanel } from "./success";
@@ -47,7 +48,7 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
   let finished = false;
 
   const show = (text: string, tone: "muted" | "ready" | "blocked"): void => {
-    if (tone === "muted") line.replaceChildren(skeleton(text, 1));
+    if (tone === "muted") line.innerHTML = lineOutline(text); // our own words
     else line.textContent = text;
     line.className = `claimer-status claimer-${tone}`;
     line.hidden = false;
@@ -63,6 +64,7 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
     }
     show("Checking this wallet…", "muted");
     if (shared && state.usdcFailed) return show("Could not read your wallet. Check your internet, then tap Refresh.", "blocked");
+    action.innerHTML = actionOutline();
     if (!state.usdc) return; // the wallet card is still reading (or shows why it couldn't)
 
     const before = checkTakeBack(state.networkOk, state.usdc, state.wallet.address, sender);
@@ -78,6 +80,7 @@ export function mountTakeBackCard(section: HTMLElement, { lifafaId, sender, onCh
       status = before;
     }
     if (mine !== run) return;
+    action.innerHTML = "";
     show(
       takeBackMessage(status, status.kind === "ready" ? formatUsdc(status.amount) : ""),
       status.kind === "ready" ? "ready" : "blocked",

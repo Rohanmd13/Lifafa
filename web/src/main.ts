@@ -31,7 +31,10 @@ switch (route.page) {
     break;
   case "claim":
     renderClaimShell(root, route.lifafaId);
-    void import("./pages/claim").then((m) => m.renderClaim(root, route.lifafaId)).catch(failed("#lifafa-card"));
+    void import("./pages/claim").then((m) => m.renderClaim(root, route.lifafaId)).catch((err) => {
+      root.querySelector<HTMLElement>("#claim-section")!.hidden = true; // its outline would wait forever
+      failed("#lifafa-card")(err);
+    });
     break;
   default:
     renderNotFound(root);

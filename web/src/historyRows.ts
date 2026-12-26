@@ -4,6 +4,7 @@ import { picture, thumbnail } from "./coverArt";
 import { DEFAULT_COVER, type CoverId } from "./covers";
 import { formatDay, formatTime, formatUsdc, shortAddress } from "./format";
 import { sentStatus, type StoredLifafa } from "./history";
+import { sk } from "./outlines";
 import { shareBar } from "./shareBar";
 
 const thumb = (cover: CoverId) => `<span class="thumb">${thumbnail(cover)}</span>`;
@@ -32,7 +33,7 @@ export function receivedRow(l: StoredLifafa, now: number, cover: CoverId = DEFAU
   return `<li class="row row-received lift">
     ${thumb(cover)}
     <div class="row-main">${title(l.id)}<p class="row-meta">${when}from <span class="nowrap" title="${l.sender}">${shortAddress(l.sender)}</span></p></div>
-    <span class="row-amount">+${formatUsdc(l.amount_per_share)} USDC</span>
+    <span class="row-amount">+${formatUsdc(l.amount_per_share)}<span class="unit"> USDC</span></span>
   </li>`;
 }
 
@@ -41,9 +42,6 @@ export const emptyList = (title: string, text: string, canSend: boolean): string
   </div>`;
 
 export const readFailed = `<div class="empty" role="alert"><h3>Couldn't read your lifafas</h3><p>Check your internet and try again. Nothing about your lifafas has changed.</p><button type="button" class="btn" data-do="refresh">Retry</button></div>`;
-
-/** A grey bar as wide as the text it stands for. It sits in the real text line, so the height is the same. */
-export const sk = (em: number): string => `<span class="sk" style="width:${em}em"></span>`;
 
 export function skeletonRows(kind: "sent" | "received", count: number): string {
   const row =
