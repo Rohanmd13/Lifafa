@@ -97,9 +97,9 @@ export function sponsorReason(why: string): string {
 /** Shown BEFORE the wallet asks a second time (classic wallets): never two signatures without a reason. */
 export function secondSignatureMessage(why: string): string {
   return (
-    `Lifafa's fee sponsor couldn't send your claim: ${sponsorReason(why)}. Nothing was sent. ` +
+    `Lifafa's fee sponsor couldn't send your claim: ${sponsorReason(why)}. ` +
     "Your wallet will ask you to approve once more; this time you pay the small network fee yourself " +
-    "(usually under 0.01 XLM)."
+    "(usually under 0.01 XLM). Approving again is safe: each wallet gets one share only."
   );
 }
 

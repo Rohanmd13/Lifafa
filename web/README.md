@@ -9,10 +9,16 @@ Stack: Vite + plain TypeScript. One `index.html` with simple path routing:
 |---|---|
 | `/` | Create page (sender locks USDC, gets a share link) |
 | `/l/<id>` | Claim page for lifafa `<id>` |
+| `/l/<id>/<cover>` | The same with a festival cover, e.g. `/l/11/diwali` (older `/l/11?cover=diwali` links still work) |
 
-When hosted, the static host needs one rule: send every path to `index.html`.
+A greeting travels after `#` (`/l/11/diwali#g=Happy%20Diwali`). Browsers never send that part to a server.
+
+When hosted, `vercel.json` sends each path to a ready-made HTML file (see "Link previews").
 
 ## Deploy (Vercel, testnet only)
+
+Visits are counted with Vercel Web Analytics (`src/analytics.ts`): switch it on once in the Vercel dashboard
+(project → **Analytics** → **Enable**). Until then the browser console shows one harmless "failed to load" line.
 
 The app is a static site: Vercel only serves the built files. No backend, no database, no secrets,
 no environment variables.
@@ -23,7 +29,7 @@ no environment variables.
 3. `npm run check:testnet`: offline guard; **the deploy fails** if the app points anywhere but testnet
    or hard-codes a local address.
 4. `npm run build`: type-check and build into `dist/`.
-5. Rewrite `/l/<id>` to `index.html`, so lifafa links open the app.
+5. Rewrite lifafa links to `index.html` or `c/<cover>.html`, and add the security headers (see `SECURITY.md`).
 
 **Fixed address: https://lifafa-orcin.vercel.app (production).** Passkey ("Claim with fingerprint")
 wallets only work on the exact address where they were made, so test passkeys on this address only,
@@ -53,7 +59,35 @@ Note: when the contract rejects a call, the bindings' `tx.result` does **not** t
 an empty error object. `src/lifafa.ts` checks the simulation first and throws the real contract
 error (e.g. `Error(Contract, #5)` = `NotFound`).
 
-Colours live in CSS variables at the top of `src/style.css`; change them there to apply the brand.
+## Changing the pictures
+
+The covers, hero and steps are 3D pictures. The originals are in `design/lifafa-v2/images`. After changing one, run
+`npm run art` (makes the three sizes in `public/art`) and then `npm run brand` (link previews and the X banner).
+
+## Changing the logo
+
+The logo and icons are used only from `public/brand/`. To change them everywhere:
+
+1. Replace the SVG files: `logo.svg` (horizontal), `logo-stacked.svg`, `logo-on-maroon.svg` (for dark backgrounds) and
+   `favicon.svg` (icon). The lettering is Merienda ExtraBold (SIL Open Font License) turned into paths.
+2. Run this (needs Google Chrome). It remakes the browser and app icons, the X profile picture and banner
+   (`x-profile.png`, `x-banner.png`) and the eight link-preview pictures:
+
+```powershell
+cd C:\dev\lifafa\web
+npm run brand
+```
+
+Colours live in CSS variables at the top of `src/style.css`.
+Font: Plus Jakarta Sans (SIL Open Font License), served from our own site. Merienda is only in the logo, as paths.
+The approved look is `design/lifafa-modern-design.html` (open it in a browser).
+
+## Link previews (WhatsApp, Telegram)
+
+Chat apps read `<meta>` tags and don't run JavaScript. So the build (`linkPreview.ts`) writes one HTML page per
+cover, each with its own title and 1200 × 630 picture (`public/og/`). No server or edge function.
+WhatsApp and Telegram remember a preview for a link they have seen, so test with a link that was never sent before.
+The sender's greeting is not in the preview: chat apps never receive the part after `#`.
 
 ## Run it (Windows PowerShell)
 
@@ -74,6 +108,8 @@ $env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/passkeyWallet.testnet.test.ts; 
 $env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/passkeyBrowser.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE
 # Same plus a REAL claim (open lifafa with a share left; put its number instead of 4; uses one share)
 $env:LIFAFA_LIVE_WRITE = "1"; $env:LIFAFA_ID = "4"; npx vitest run src/passkeyBrowser.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE, Env:LIFAFA_ID
+# Optional: live test of the sending code (throwaway account; harmless read-only contract call)
+$env:LIFAFA_LIVE_WRITE = "1"; npx vitest run src/sendTx.testnet.test.ts; Remove-Item Env:LIFAFA_LIVE_WRITE
 npm run dev      # open http://localhost:5173
 npm run build    # production files in web\dist
 ```

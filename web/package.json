@@ -13,9 +13,12 @@
     "test": "vitest run",
     "bindings:generate": "stellar contract bindings typescript --network testnet --contract-id CC36252ASJETXEMRK5KDPCIVRG7T3FGIVHSNBNMC7J77HFMWFJTHYCFV --output-dir packages/lifafa --overwrite",
     "bindings:build": "npm --prefix packages/lifafa ci && npm --prefix packages/lifafa run build",
-    "check:testnet": "vitest run src/config.test.ts src/deploy.test.ts"
+    "check:testnet": "vitest run src/config.test.ts src/deploy.test.ts",
+    "art": "node scripts/make-art.mjs",
+    "brand": "node scripts/make-brand.mjs"
   },
   "devDependencies": {
+    "@fontsource/merienda": "6.0.0",
     "playwright-core": "^1.66.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
@@ -23,8 +26,10 @@
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "^2.8.0",
+    "@fontsource-variable/plus-jakarta-sans": "6.0.0",
     "@simplewebauthn/browser": "13.3.0",
     "@stellar/freighter-api": "6.0.0",
+    "@vercel/analytics": "2.0.1",
     "lifafa": "file:packages/lifafa",
     "smart-account-kit": "0.11.1"
   },

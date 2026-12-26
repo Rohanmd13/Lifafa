@@ -2,6 +2,7 @@
 //   1. account exists on testnet   2. USDC trustline   3. not the sender   4. dry run: not already claimed
 // Pure (no DOM, no network) so the order and messages are easy to test.
 import { contractErrorName, errorText, isUserRejection } from "./lifafa";
+import { TxDidNotHappenError } from "./sendTx";
 import type { UsdcStatus } from "./usdc";
 import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "./walletSync";
 
@@ -74,19 +75,25 @@ export function claimerMessage(status: ClaimerStatus, amountText: string): strin
 /**
  * Why a claim failed, in one sentence. Contract error names are trusted here for the same reason
  * as in statusFromDryRun: the claim button only appears after checks 1–4 passed.
+ * `signed` = the wallet had already approved once, so a claim may have been sent: then never say
+ * "nothing was sent". Trying again is always safe: the contract pays each wallet only once.
  */
-export function claimFailureMessage(err: unknown): string {
+export function claimFailureMessage(err: unknown, signed = false): string {
   if (err instanceof WalletAccountChangedError) return WALLET_CHANGED_MESSAGE;
-  if (isUserRejection(err)) return "You cancelled in your wallet. Nothing was sent.";
+  if (err instanceof TxDidNotHappenError) return `${err.message} You can safely try again.`;
+  if (isUserRejection(err)) return signed ? "You cancelled in your wallet. You can safely try again." : "You cancelled in your wallet. Nothing was sent.";
   switch (contractErrorName(err)) {
     case "AlreadyClaimed":
-      return "You already claimed your share of this lifafa. Nothing was sent.";
+      return "This wallet already claimed its share of this lifafa. Check the USDC balance in your wallet.";
     case "AllClaimed":
       return "Someone took the last share just before you. Nothing was sent.";
     case "Expired":
       return "This lifafa closed just before your claim. Nothing was sent.";
     case "SenderCannotClaim":
       return "You sent this lifafa, so you can't claim from it. Nothing was sent.";
+  }
+  if (signed) {
+    return `Couldn't confirm your claim. Reload the page to see if your share arrived. Trying again is safe: each wallet gets one share only. (${errorText(err).slice(0, 160)})`;
   }
   return `Could not claim. Nothing was sent. Please try again. (${errorText(err).slice(0, 160)})`;
 }

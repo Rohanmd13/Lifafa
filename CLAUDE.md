@@ -21,8 +21,11 @@ from WhatsApp AND Telegram; Deliverable 2/3 evidence includes screenshots and a 
 - Contract has NO admin key, NO upgrade function, NO fee logic.
 - Shares are always EQUAL and set by the sender. No random amounts (it is a gift, not a lottery).
 - Lifafa runs no backend, holds no signing keys, stores no personal data (no names, phones, chat info).
-- Do not add features outside the SOW (no Telegram bot, no INR cash-out, no sender-approval mode,
-  no claim history) — those are later phases.
+- Do not add features outside the SOW (no Telegram bot, no INR cash-out, no sender-approval mode) — those
+  are later phases.
+- One approved extra beyond the SOW (Rohan, 2026-12-26): a simple sent/received history at `/dashboard`, read
+  from the contract. Still out: INR values and any ₹50,000 reminder. Amounts and statuses are only shown when
+  read from the chain; the greeting is never saved.
 
 ## Deliverable 1 — Soroban contract (Week 1)
 Functions:
@@ -62,6 +65,11 @@ fee-sponsored claim) in `EVIDENCE.md` at the repo root, with a Stellar explorer 
 - Small steps. After each step, run `cargo test` (contract) or the app's tests, and show the result.
 - Commit after each working step with a clear message.
 - Never commit secret keys, `.env` files or seed phrases.
+
+## Newest status (2026-12-26, branch `ui-polish`, not merged)
+Design v2 (`design/lifafa-v2`): dashboard at `/dashboard` (Overview, Send, Sent, Received), 3D pictures
+(`npm run art`, then `npm run brand`), loading outlines (`web/src/outlines.ts`). The create form is in the Send tab.
+`main` (live) still has the older design until Rohan merges. The sections below are older history.
 
 ## Current status (end of 2026-12-15 session; see "NEXT SESSION" below)
 Passkey work for Deliverable 2, testnet only, live at https://lifafa-orcin.vercel.app (fixed production

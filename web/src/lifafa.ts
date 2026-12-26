@@ -1,8 +1,9 @@
 // Talks to the Lifafa contract through the generated bindings (web/packages/lifafa).
 import { Client, Errors, rpc, scValToNative, TransactionBuilder, type Lifafa, type Transaction, type contract } from "lifafa";
-import { chainNow } from "./chainTime";
+import { chainNow, syncChainTime } from "./chainTime";
 import { config } from "./config";
 import type { CreateInput } from "./createInput";
+import { sendAndConfirm, TxNotConfirmedError, type SendOptions } from "./sendTx";
 import { makeSponsor, SPONSORED_WINDOW_SECONDS, submitClassic } from "./feeSponsor";
 import type { KitRelayer } from "./tempRelayer";
 
@@ -78,44 +79,57 @@ export async function refundLifafa(
   signTransaction: SignTransaction,
   onSigned?: () => void,
 ): Promise<RefundResult> {
-  const signAndReport: SignTransaction = async (xdr, opts) => {
-    const signed = await signTransaction(xdr, opts);
-    onSigned?.();
-    return signed;
-  };
-  const tx = await client(sender, signAndReport).refund({ lifafa_id: lifafaId });
-  throwIfSimulationFailed(tx);
-  const sent = await tx.signAndSend();
-  const txHash = sent.sendTransactionResponse?.hash ?? "";
-  const amount = sent.result; // throws if the transaction failed on chain
-  return { amount, txHash, feeStroops: await feeChargedStroops(txHash) };
+  await syncChainTime().catch(() => undefined);
+  const tx = await client(sender).refund({ lifafa_id: lifafaId }, sendWindow());
+  const r = await signSendConfirm(tx, sender, signTransaction, onSigned);
+  return { amount: r.value, txHash: r.txHash, feeStroops: r.feeStroops };
 }
 
 export type CreateResult = { lifafaId: bigint; txHash: string };
 
+/** Seconds a self-paid transaction stays valid: time to approve in the wallet, then it expires for good. */
+export const SEND_WINDOW_SECONDS = 180;
+
+type Built = { built?: { toXDR(): string }; simulation?: rpc.Api.SimulateTransactionResponse };
+
 /**
- * Real `create`: simulate, ask the wallet to sign, send via Stellar RPC, wait for the result.
- * `onSigned` is called after the wallet has signed (so the page can say "Sending…").
+ * After a good dry run: the wallet signs exactly what we built, then it is sent once and followed to a
+ * certain ending (sendTx.ts). Throws TxDidNotHappenError or TxNotConfirmedError when it isn't confirmed.
+ */
+async function signSendConfirm(
+  tx: Built,
+  address: string,
+  signTransaction: SignTransaction,
+  onSigned?: () => void,
+  beforeSend?: SendOptions["beforeSend"],
+) {
+  throwIfSimulationFailed(tx);
+  const built = tx.built!;
+  const signedXdr = await signWith(signTransaction, built.toXDR(), address);
+  onSigned?.();
+  const done = await sendAndConfirm(signedXdr, { beforeSend });
+  if (!done.returnValue) throw new TxNotConfirmedError(done.hash, chainNow()); // confirmed, but its result is missing: look again
+  return { txHash: done.hash, value: BigInt(scValToNative(done.returnValue)), feeStroops: done.feeStroops };
+}
+
+const sendWindow = () => ({ timeoutInSeconds: networkTimeout(SEND_WINDOW_SECONDS, chainNow(), Date.now() / 1000) });
+
+/**
+ * Real `create`: dry run, ask the wallet to sign, send via Stellar RPC, wait for the result.
+ * `onSigned`: the wallet has signed (so the page can say "Sending…").
+ * `beforeSend`: gets the hash first, so the page can find this lifafa again if it is closed too early.
  */
 export async function createLifafa(
   sender: string,
   input: CreateInput,
   signTransaction: SignTransaction,
   onSigned?: () => void,
+  beforeSend?: SendOptions["beforeSend"],
 ): Promise<CreateResult> {
-  const signAndReport: SignTransaction = async (xdr, opts) => {
-    const signed = await signTransaction(xdr, opts);
-    onSigned?.();
-    return signed;
-  };
-
-  const tx = await client(sender, signAndReport).create(createArgs(sender, input));
-  throwIfSimulationFailed(tx);
-
-  const sent = await tx.signAndSend();
-  const txHash = sent.sendTransactionResponse?.hash ?? "";
-  const lifafaId = sent.result; // throws if the transaction failed on chain
-  return { lifafaId, txHash };
+  await syncChainTime().catch(() => undefined);
+  const tx = await client(sender).create(createArgs(sender, input), sendWindow());
+  const r = await signSendConfirm(tx, sender, signTransaction, onSigned, beforeSend);
+  return { lifafaId: r.value, txHash: r.txHash };
 }
 
 export type ClaimResult = {
@@ -129,12 +143,14 @@ export type ClaimResult = {
   why?: string;
 };
 
-/**
- * Seconds to give `timeoutInSeconds` so the signed claim is valid for SPONSORED_WINDOW_SECONDS on the
- * NETWORK's clock (Channels refuses more than 60 s ahead; a phone clock can be off).
- */
+/** Seconds to give `timeoutInSeconds` so a transaction is valid for `window` on the NETWORK's clock. */
+export function networkTimeout(window: number, chainNowSec: number, localNowSec: number): number {
+  return Math.max(15, Math.floor(window + (chainNowSec - localNowSec)));
+}
+
+/** The same for a sponsored claim (Channels refuses more than 60 s ahead; a phone clock can be off). */
 export function sponsoredTimeout(chainNowSec: number, localNowSec: number): number {
-  return Math.max(15, Math.floor(SPONSORED_WINDOW_SECONDS + (chainNowSec - localNowSec)));
+  return networkTimeout(SPONSORED_WINDOW_SECONDS, chainNowSec, localNowSec);
 }
 
 /** Ask the wallet to sign a transaction XDR; returns the signed XDR, or throws the wallet's error. */
@@ -142,18 +158,10 @@ async function signWith(signTransaction: SignTransaction, xdr: string, address: 
   const { signedTxXdr, error } = await signTransaction(xdr, { networkPassphrase: config.networkPassphrase, address });
   if (error) throw error instanceof Error ? error : new Error(errorText(error));
   if (!signedTxXdr) throw new Error("The wallet returned no signed transaction.");
+  // Only ever send exactly what we built and dry-ran: same contract, amounts and end time.
+  const hashOf = (x: string) => TransactionBuilder.fromXDR(x, config.networkPassphrase).hash().toString("hex");
+  if (hashOf(signedTxXdr) !== hashOf(xdr)) throw new Error("The wallet changed the transaction, so it was not sent.");
   return signedTxXdr;
-}
-
-/** Fee charged by a finished transaction, in stroops (undefined if it can't be read). */
-export async function feeChargedStroops(txHash: string): Promise<bigint | undefined> {
-  try {
-    const done = await new rpc.Server(config.rpcUrl).getTransaction(txHash);
-    if (done.status !== rpc.Api.GetTransactionStatus.SUCCESS) return undefined;
-    return BigInt(done.resultXdr.feeCharged().toString());
-  } catch {
-    return undefined;
-  }
 }
 
 /**
@@ -185,12 +193,9 @@ export async function claimLifafa(
 
   /** A normal claim: the user's account pays the whole fee. */
   const selfPaid = async (why: string): Promise<ClaimResult> => {
-    const tx = await client(claimer, signAndReport).claim(args);
-    throwIfSimulationFailed(tx); // e.g. someone took the last share a moment ago
-    const sent = await tx.signAndSend();
-    const txHash = sent.sendTransactionResponse?.hash ?? "";
-    const amount = sent.result; // throws if the transaction failed on chain
-    return { amount, txHash, paidBy: "you", feeStroops: await feeChargedStroops(txHash), why };
+    const tx = await client(claimer).claim(args, sendWindow()); // the dry run stops if a share is no longer there
+    const r = await signSendConfirm(tx, claimer, signTransaction, onSigned);
+    return { amount: r.value, txHash: r.txHash, paidBy: "you", feeStroops: r.feeStroops, why };
   };
 
   if (!sponsor) return selfPaid("no sponsor key");
@@ -220,7 +225,8 @@ export async function claimLifafa(
     },
   });
   if (r.paidBy === "sponsor") {
-    return { amount: await claimedAmount(r.hash), txHash: r.hash, paidBy: "sponsor" };
+    // The claim is done; if reading its result fails, use the amount from the dry run.
+    return { amount: await claimedAmount(r.hash).catch(() => tx.result), txHash: r.hash, paidBy: "sponsor" };
   }
   return selfResult!;
 }

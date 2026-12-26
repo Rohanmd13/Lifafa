@@ -1,8 +1,10 @@
 // One-tap help for a wallet that isn't ready for USDC yet, used by the claim page and the create page:
 //   - "Get test XLM" (testnet Friendbot) when the account doesn't exist on testnet
 //   - "Add USDC to my wallet" (a one-time USDC trustline, signed in the wallet)
+import { setBusy } from "./loading";
 import { errorText, isUserRejection } from "./lifafa";
 import { addUsdcTrustline, fundWithFriendbot } from "./onboarding";
+import { TxDidNotHappenError, TxNotConfirmedError } from "./sendTx";
 import type { ConnectedWallet } from "./wallet";
 import type { WalletCard } from "./walletCard";
 import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "./walletSync";
@@ -32,6 +34,7 @@ function draw(action: HTMLElement, label: string, help: string) {
   action.querySelector<HTMLElement>('[data-f="help"]')!.textContent = help;
   const reset = (message?: string): void => {
     button.disabled = false;
+    setBusy(button, false);
     button.textContent = label;
     if (message) {
       err.textContent = message;
@@ -40,6 +43,7 @@ function draw(action: HTMLElement, label: string, help: string) {
   };
   const busy = (text: string): void => {
     button.disabled = true;
+    setBusy(button, true);
     button.textContent = text;
     err.hidden = true;
   };
@@ -89,7 +93,11 @@ export function showTrustlineButton(ctx: SetupContext): void {
           ? WALLET_CHANGED_MESSAGE
           : isUserRejection(e)
             ? "You cancelled in your wallet. Nothing was sent."
-            : `Could not add USDC. Nothing was changed. (${errorText(e).slice(0, 160)})`,
+            : e instanceof TxNotConfirmedError
+              ? "Sent, but the network has not confirmed it yet. Wait a minute, then reload the page to see if USDC was added."
+              : e instanceof TxDidNotHappenError
+                ? `${e.message} Nothing was changed, so you can safely try again.`
+                : `Could not add USDC. (${errorText(e).slice(0, 160)})`,
       );
       if (e instanceof WalletAccountChangedError) await ctx.followWallet();
     }

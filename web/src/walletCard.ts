@@ -7,7 +7,10 @@
 //   - Before every signature, confirmAccount() asks again; the signer also verifies the signature.
 import { config } from "./config";
 import { formatUsdc, shortAddress } from "./format";
+import { wireHeaderWallet } from "./headerWallet";
+import { rememberWalletKind } from "./knownWallet";
 import type { SignTransaction } from "./lifafa";
+import { sk, walletOutline } from "./outlines";
 import { getUsdcStatus, type UsdcStatus } from "./usdc";
 import {
   connectWallet,
@@ -28,11 +31,17 @@ export type WalletState = {
   wallet?: ConnectedWallet;
   usdc?: UsdcStatus; // undefined = not connected, or could not be read
   networkOk: boolean; // false when the wallet says it is NOT on testnet
+  /** What to tell the person about the wallet's network, if anything. */
+  note?: string;
+  /** The balance could not be read (no internet). */
+  usdcFailed?: boolean;
 };
 
 export type WalletCardOptions = {
   /** Called whenever the state changes (connect, switch, disconnect, balance read). */
   onChange: (state: WalletState) => void;
+  /** false: don't look for a wallet connected earlier (the dashboard is using a fingerprint wallet). */
+  restore?: boolean;
 };
 
 export type WalletCard = {
@@ -47,6 +56,12 @@ export type WalletCard = {
   confirmAccount: () => Promise<boolean>;
   /** Signer for the account shown; refuses a signature from any other account. */
   signer: () => SignTransaction;
+  /** Also told about every change. Returns "stop telling me". */
+  listen: (onChange: (state: WalletState) => void) => () => void;
+  /** The same as the card's own buttons, for a page that draws its own. They throw if no wallet was chosen. */
+  connect: () => Promise<void>;
+  switchTo: () => Promise<void>;
+  disconnect: () => Promise<void>;
 };
 
 /** USDC balance in units if known, else undefined. */
@@ -56,7 +71,8 @@ export function usdcBalance(state: WalletState): bigint | undefined {
 
 export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): WalletCard {
   const state: WalletState = { networkOk: true };
-  const changed = () => options.onChange(state);
+  const listeners = new Set([options.onChange]);
+  const changed = () => listeners.forEach((tell) => tell(state));
 
   let refreshRun = 0; // a newer refresh makes older, slower ones stop drawing
   let stopWatching: () => void = () => undefined;
@@ -72,7 +88,7 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
       <dl>
         <dt>Wallet</dt><dd data-f="name"></dd>
         <dt>Address</dt><dd><a data-f="address" target="_blank" rel="noopener"></a></dd>
-        <dt>Test USDC</dt><dd data-f="balance" class="muted">Checking…</dd>
+        <dt>Test USDC</dt><dd data-f="balance" class="muted"></dd>
       </dl>
       <p class="warning small" data-f="network-note" hidden></p>
       <div class="wallet-buttons">
@@ -82,26 +98,26 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
     `;
     const f = (name: string) => box.querySelector<HTMLElement>(`[data-f="${name}"]`)!;
 
+    f("balance").innerHTML = `${sk(5)}<span class="sr-only">Checking…</span>`;
     f("name").textContent = wallet.walletName;
+    wireHeaderWallet(box, wallet.address);
     const link = f("address") as HTMLAnchorElement;
     link.textContent = shortAddress(wallet.address);
     link.title = wallet.address;
     link.href = `${config.explorerUrl}/account/${encodeURIComponent(wallet.address)}`;
 
     f("switch").addEventListener("click", () => void onSwitch());
-    f("disconnect").addEventListener("click", async () => {
-      stopWatching();
-      await disconnectWallet().catch(console.error);
-      showDisconnected();
-    });
+    f("disconnect").addEventListener("click", () => void disconnect());
 
     state.usdc = undefined;
+    state.usdcFailed = false;
     changed(); // tell the page "checking…" right away
 
     const note = await networkNote(wallet);
     if (run !== refreshRun) return;
     // Only a definite "not Testnet" blocks; the LOBSTR note is a caution, not a block.
     state.networkOk = !note || !/not on Testnet/.test(note);
+    state.note = note;
     if (note) {
       f("network-note").textContent = note;
       f("network-note").hidden = false;
@@ -116,6 +132,7 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
       if (run !== refreshRun) return;
       balance.textContent = "Could not read balance. Check your internet and reload.";
       balance.classList.add("error");
+      state.usdcFailed = true;
       changed();
       return;
     }
@@ -187,14 +204,27 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
 
   // ----- connect / switch / disconnect -----
 
-  const onSwitch = async (): Promise<void> => {
+  const chosen = (wallet: ConnectedWallet): void => {
+    rememberWalletKind("app");
+    connected(wallet);
+  };
+  const connect = async (): Promise<void> => chosen(await connectWallet());
+
+  const switchTo = async (): Promise<void> => {
     stopWatching();
     try {
-      connected(await switchWallet()); // disconnect + wallet picker, in one tap
+      chosen(await switchWallet()); // disconnect + wallet picker, in one tap
     } catch (err) {
-      console.error(err);
       showDisconnected("No wallet chosen. Tap Connect wallet to pick one.");
+      throw err;
     }
+  };
+  const onSwitch = (): Promise<void> => switchTo().catch(console.error);
+
+  const disconnect = async (): Promise<void> => {
+    stopWatching();
+    await disconnectWallet().catch(console.error);
+    showDisconnected();
   };
 
   const showDisconnected = (error?: string): void => {
@@ -203,12 +233,15 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
     state.wallet = undefined;
     state.usdc = undefined;
     state.networkOk = true;
+    state.note = undefined;
+    state.usdcFailed = false;
     changed();
     box.innerHTML = `
       <p class="muted small">Freighter (now called Varial), xBull or LOBSTR, set to <strong>Testnet</strong>.</p>
       <button type="button" class="btn" data-f="connect">Connect wallet</button>
       <p class="error small" data-f="connect-error" hidden></p>
     `;
+    wireHeaderWallet(box);
     const errorLine = box.querySelector<HTMLElement>('[data-f="connect-error"]')!;
     if (error) {
       errorLine.textContent = error;
@@ -216,7 +249,7 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
     }
     box.querySelector<HTMLButtonElement>('[data-f="connect"]')!.addEventListener("click", async () => {
       try {
-        connected(await connectWallet());
+        await connect();
       } catch (err) {
         console.error(err);
         showDisconnected("Wallet not connected. Open your wallet, unlock it, and try again.");
@@ -244,8 +277,8 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
   };
 
   // Start: reuse a wallet connected earlier in this browser, else show the Connect button.
-  box.innerHTML = `<p class="muted small">Checking for a connected wallet…</p>`;
-  void restoreWallet().then((saved) => {
+  box.innerHTML = walletOutline();
+  void (options.restore === false ? Promise.resolve(undefined) : restoreWallet()).then((saved) => {
     if (saved) {
       connected(saved);
       void checkNow(); // it may have switched account while the page was closed
@@ -254,5 +287,9 @@ export function mountWalletCard(box: HTMLElement, options: WalletCardOptions): W
     }
   });
 
-  return { state, refresh, confirmAccount, signer };
+  const listen = (tell: (state: WalletState) => void) => {
+    listeners.add(tell);
+    return () => void listeners.delete(tell);
+  };
+  return { state, refresh, confirmAccount, signer, listen, connect, switchTo, disconnect };
 }

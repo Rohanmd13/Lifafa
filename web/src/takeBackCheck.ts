@@ -5,6 +5,7 @@
 // The contract enforces the real rules itself: refund() needs the sender's signature and always pays
 // the sender, so this only decides what the page shows.
 import { contractErrorName, errorText, isUserRejection } from "./lifafa";
+import { TxDidNotHappenError } from "./sendTx";
 import type { UsdcStatus } from "./usdc";
 import { WALLET_CHANGED_MESSAGE, WalletAccountChangedError } from "./walletSync";
 
@@ -78,6 +79,7 @@ export function takeBackMessage(status: TakeBackStatus, amountText = ""): string
  */
 export function takeBackFailureMessage(err: unknown, signed: boolean): string {
   if (err instanceof WalletAccountChangedError) return WALLET_CHANGED_MESSAGE;
+  if (err instanceof TxDidNotHappenError) return `${err.message} Your money is still in the lifafa, so you can safely try again.`;
   if (!signed && isUserRejection(err)) return "You cancelled in your wallet. Nothing was sent.";
   const refused = takeBackFromDryRun({ error: err });
   if (refused.kind !== "unknown") return takeBackMessage(refused);

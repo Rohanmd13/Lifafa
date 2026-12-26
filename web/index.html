@@ -6,19 +6,38 @@
     <meta name="author" content="Rohan M D" />
     <title>Lifafa (testnet)</title>
     <meta name="description" content="Someone sent your group a lifafa: an equal share of money for each of the first people to claim it. Testnet only, no real money." />
-    <meta name="theme-color" content="#b3261e" />
-    <!-- Link preview in WhatsApp / Telegram (same for every link; no per-lifafa images yet) -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Lifafa" />
-    <meta property="og:title" content="Lifafa: you've got a lifafa! (testnet)" />
-    <meta property="og:description" content="Open the link to claim your share with a Stellar wallet. Testnet only, no real money." />
-    <meta name="twitter:card" content="summary" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#7a1f2b" />
+    <!-- WhatsApp / Telegram preview: the build puts each cover's tags here (linkPreview.ts) -->
+    <!--link-preview-->
+    <!-- Logo and icons: only from /brand (see "Changing the logo" in web/README.md) -->
+    <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/brand/favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <link rel="manifest" href="/brand/site.webmanifest" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div class="testnet-banner">TESTNET ONLY: no real money</div>
+    <header class="site-header">
+      <a class="home-link" href="/" aria-label="Lifafa home"><img class="logo" src="/brand/logo.svg" alt="Lifafa" width="143" height="40" /></a>
+      <span class="pill" title="Testnet only: no real money">Testnet</span>
+      <nav aria-label="Main">
+        <a href="/#how">How it works</a>
+        <a href="/#safety">Safety</a>
+      </nav>
+      <a class="btn btn-ink" id="header-wallet" href="/dashboard">Connect wallet</a>
+    </header>
     <main id="app"></main>
+    <footer class="site-footer">
+      <p class="safety-note"><strong>Lifafa never asks for your secret key or recovery phrase.</strong> You only approve in your own wallet, or with your fingerprint or face.</p>
+      <p>Testnet prototype. Not audited. No real money. Mainnet only after an audit.</p>
+      <p class="footer-links">
+        <a href="https://github.com/Rohanmd13/Lifafa" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://stellar.expert/explorer/testnet/contract/CC36252ASJETXEMRK5KDPCIVRG7T3FGIVHSNBNMC7J77HFMWFJTHYCFV" target="_blank" rel="noopener">Contract</a>
+        <span>X (coming soon)</span>
+      </p>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

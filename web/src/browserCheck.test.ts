@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { greetingFromHash } from "./greeting";
+import { shareLink } from "./router";
 import {
   chromeIntentUrl,
   debugEnabled,
@@ -138,11 +140,36 @@ describe("chromeIntentUrl", () => {
     );
   });
 
-  it("keeps the query (e.g. ?debug=1) and drops any #hash", () => {
+  it("keeps the query (e.g. ?debug=1) and drops a #hash that is not a greeting", () => {
     const url = chromeIntentUrl("https://lifafa-orcin.vercel.app/l/12?debug=1#x");
     expect(url.startsWith("intent://lifafa-orcin.vercel.app/l/12?debug=1#Intent;")).toBe(true);
     expect(url).toContain(encodeURIComponent("https://lifafa-orcin.vercel.app/l/12?debug=1"));
     expect(url).not.toContain("#x");
+  });
+
+  /** What Android does (Intent.parseUri): the options start at the last "#"; everything before is the link. */
+  const android = (url: string) => {
+    const i = url.lastIndexOf("#");
+    expect(url.startsWith("#Intent;", i)).toBe(true);
+    const options = url.slice(i + "#Intent;".length).split(";");
+    const fallback = options.find((o) => o.startsWith("S.browser_fallback_url="))!.split("=")[1];
+    return { opens: url.slice(0, i).replace(/^intent:/, "https:"), fallback: decodeURIComponent(fallback), options };
+  };
+
+  it("keeps the greeting, both in Chrome and in the fallback link", () => {
+    const text = "Happy Diwali! #1 family; love & hugs 🪔";
+    const link = shareLink(11, "https://lifafa-orcin.vercel.app", "diwali", text);
+    const a = android(chromeIntentUrl(link));
+    expect(a.opens).toBe(link);
+    expect(a.fallback).toBe(link);
+    expect(greetingFromHash(new URL(a.opens).hash)).toBe(text);
+  });
+
+  it("an edited link can't slip its own Android options in", () => {
+    const a = android(chromeIntentUrl("https://lifafa-orcin.vercel.app/l/5#g=hi#Intent;package=evil.app;end"));
+    expect(a.options.filter((o) => o.startsWith("package="))).toEqual(["package=com.android.chrome"]);
+    expect(a.opens.split("#")).toHaveLength(2);
+    expect(a.opens).not.toContain(";");
   });
 });
 

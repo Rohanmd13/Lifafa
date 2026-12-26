@@ -5,6 +5,7 @@
 import { BASE_FEE, Networks, Operation, TransactionBuilder, rpc, type Account } from "lifafa";
 import { config } from "./config";
 import type { SignTransaction } from "./lifafa";
+import { sendAndConfirm } from "./sendTx";
 import { usdcAsset } from "./usdc";
 
 function assertTestnet(): void {
@@ -67,16 +68,5 @@ export async function addUsdcTrustline(
   });
   onSigned?.();
 
-  const signed = TransactionBuilder.fromXDR(signedTxXdr, config.networkPassphrase);
-  const sent = await server.sendTransaction(signed);
-  if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") {
-    const code = sent.errorResult?.result().switch().name ?? sent.status;
-    throw new Error(`The network did not accept the transaction (${code}).`);
-  }
-
-  const final = await server.pollTransaction(sent.hash, { attempts: 20 });
-  if (final.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
-    throw new Error(`The transaction did not succeed (${final.status}).`);
-  }
-  return sent.hash;
+  return (await sendAndConfirm(signedTxXdr)).hash;
 }

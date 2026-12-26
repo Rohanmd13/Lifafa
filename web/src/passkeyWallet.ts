@@ -245,12 +245,13 @@ export function createPasskeyWallets(deps: PasskeyDeps) {
     }
   }
 
-  /** "I already have a Lifafa wallet": open the wallet made earlier (asks for the fingerprint if needed). */
-  async function reconnect(): Promise<PasskeyOutcome> {
+  /** "I already have a Lifafa wallet": open the wallet made earlier (asks for the fingerprint if needed).
+   *  `fresh`: always ask, so another wallet can be chosen. */
+  async function reconnect(fresh = false): Promise<PasskeyOutcome> {
     if (!deps.supported()) return fail("unsupported");
     resetPromptTiming();
     try {
-      const r = await deps.kit().connectWallet({ prompt: true });
+      const r = await deps.kit().connectWallet(fresh ? { fresh: true } : { prompt: true });
       if (r) return { ok: true, wallet: { contractId: r.contractId, credentialId: r.credentialId } };
       return fail("notFound");
     } catch (err) {
@@ -261,6 +262,11 @@ export function createPasskeyWallets(deps: PasskeyDeps) {
   }
 
   return { restore, create, reconnect };
+}
+
+/** Closes the wallet on this page and forgets it was open. The passkey itself stays on the device. */
+export async function closePasskeyWallet(): Promise<void> {
+  await getPasskeyKit().disconnect();
 }
 
 // The app's passkey wallets: real kit, real browser check, temporary Friendbot fee payer.
