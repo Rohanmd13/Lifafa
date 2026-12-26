@@ -1,6 +1,6 @@
 // Link previews for WhatsApp, Telegram and others. Those apps read the page's <meta> tags and never run
 // JavaScript, so each cover needs its own ready-made HTML page. The build writes dist/c/<cover>.html:
-// the same app, only with that cover's title, text and picture (public/og/<cover>.png).
+// the same app, only with that cover's title, text and picture (public/og/<cover>-2.png).
 // vercel.json sends /l/<id>/<cover> (and older ?cover= links) to those files. No server or edge function.
 import type { Plugin } from "vite";
 import { CLAIM_SIZES, srcset } from "./src/coverArt.ts";
@@ -15,13 +15,16 @@ export function siteOrigin(env: Record<string, string | undefined>): string {
   return `https://${preview || env.VERCEL_PROJECT_PRODUCTION_URL || LIVE_HOST}`;
 }
 
+/** Chat apps keep a picture by its address: give changed pictures a new number, and keep the old files for old messages. */
+export const ogPicture = (id: CoverId): string => `og/${id}-2.png`;
+
 const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 export function previewTags(id: CoverId, origin: string): string {
   const cover = coverById(id);
   const title = id === "classic" ? "You've got a lifafa!" : `${cover.greeting} You've got a lifafa`;
   const text = "Open the link to claim your share. Testnet only, no real money.";
-  const image = `${origin}/og/${id}.png`;
+  const image = `${origin}/${ogPicture(id)}`;
   const tags: [string, string, string][] = [
     ["property", "og:type", "website"],
     ["property", "og:site_name", "Lifafa"],
