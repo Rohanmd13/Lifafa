@@ -10,10 +10,12 @@ describe("home page", () => {
     expect(shell).toContain(`href="${CONTRACT_URL}"`);
     expect(shell).toContain(`href="${REPO_URL}"`);
   });
-  it("links to Lifafa's X account, in a new tab", () => {
-    const page = readFileSync("src/pages/home.ts", "utf8");
-    expect(page).toContain('<a href="https://x.com/Lifafa_app" target="_blank" rel="noopener">X</a>');
-    expect(page).not.toContain("coming soon");
+  it("links to Lifafa's X account in a new tab, on the page and in the footer", () => {
+    for (const file of ["src/pages/home.ts", "index.html"]) {
+      const html = readFileSync(file, "utf8");
+      expect(html, file).toContain('<a href="https://x.com/Lifafa_app" target="_blank" rel="noopener">X</a>');
+      expect(html, file).not.toContain("coming soon");
+    }
   });
   it("all movement is switched off for people who prefer less of it", () => {
     const css = readFileSync("src/style.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
