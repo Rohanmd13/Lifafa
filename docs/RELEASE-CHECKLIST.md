@@ -1,7 +1,8 @@
 # Release checklist: merging a branch into `main`
 
-Written for `ui-polish` (merged as `7e125b4`, phone checks passed 2026-12-26). The newest release is `final-fixes`: use that
-name in the merge commands. Its rollback target is `7e125b4`.
+Written for `ui-polish` (merged as `7e125b4`, phone checks passed 2026-12-26). `final-fixes` followed (merged as
+`ef62eac`). The newest release is one small push straight to `main`: the X link on the home page, and evidence. Its
+rollback target is `ef62eac`.
 
 Testnet only. The contract is not touched by this release. Commands are for Windows PowerShell.
 Every push to `main` goes live at https://lifafa-orcin.vercel.app.
@@ -87,15 +88,19 @@ Lifafas and money are in the contract, so a rollback cannot lose them.
 1. Open https://vercel.com/rohan-507f/lifafa and find the **Production Deployment** tile.
 2. Click **Instant Rollback**.
 3. Choose the last good deployment, **Continue**, then **Confirm Rollback**:
+   - `ef62eac` is the one live just before the X link: https://vercel.com/rohan-507f/lifafa/E14qFvJKYUwecF2JHRPW2UgWKC8z
    - `7e125b4` is the one live just before `final-fixes`: https://vercel.com/rohan-507f/lifafa/5bp8UzKuyi5SvwCJXHHvBQg2FoPr
    - `a83c999` is the older design, before `ui-polish`: https://vercel.com/rohan-507f/lifafa/Gb29boXTiKLPVWsXsAiK6D5NDP28
    - `dd28cb2` is the same app (only `EVIDENCE.md` differs): https://vercel.com/rohan-507f/lifafa/BLadtGUzTfTEya9dayjqLtjfdMXj
-   - The Hobby plan offers only the previous deployment, so expect `7e125b4`. Choosing an older one needs Pro.
-4. Check it with `/l/11?debug=1` → `Build: 7e125b4`.
+   - The Hobby plan offers only the previous deployment, so expect `ef62eac`. Choosing an older one needs Pro.
+4. Check it with `/l/11?debug=1` → `Build: ef62eac`.
 
 After this, Vercel **stops putting new pushes live** until step 3 below.
 
 ### Step 2: undo the merge in git
+
+The X link push was not a merge. To undo only that, find it with `git log --oneline -5` and use
+`git revert --no-edit COMMIT_HASH` (no `-m 1`), then test and push as below.
 
 ```powershell
 cd C:\dev\lifafa
@@ -114,7 +119,7 @@ On the Vercel project page: **Manage** (on the production tile) → choose the d
 
 ### Step 4: links made while the new version was live
 
-Only if you go back to `a83c999` or older. (`7e125b4` knows all of today's links, so skip this step.)
+Only if you go back to `a83c999` or older. (`ef62eac` and `7e125b4` know all of today's links, so skip this step.)
 That old version does **not** know links like `/l/12/diwali` (they show 404). Send the group the old form instead:
 
 | New link | Works on the old version |

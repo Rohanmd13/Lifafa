@@ -562,15 +562,40 @@ Sender: [`GAENIMFW3KERCYQY7LTGRXY6JX7THS6NUNEZ7DFBVMPMZMRTVSEMYIX2`](https://ste
 Claimer: [`GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE`](https://stellar.expert/explorer/testnet/account/GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE).
 `get_lifafa(12)` now shows `"claimed_count":1` of 2 and `"refunded":true`.
 
-### Phone claim on the new live version (lifafa id `13`), 2026-12-26
+### Phone claims on the new live version (lifafa id `13`), 2026-12-26
 
-Done by Rohan on **https://lifafa-orcin.vercel.app** (build `7e125b4`). Lifafa `13`: 5 shares × 1 USDC = 5 USDC locked, 48 hours
-(closes 2026-12-28T04:04:30Z). Decoded the same way; both SUCCESS.
+On **https://lifafa-orcin.vercel.app** (steps 1 and 2 on build `7e125b4`, steps 3 to 5 while `ef62eac` was live). Lifafa `13`: 5 shares × 1 USDC = 5 USDC locked, 48 hours
+(closes 2026-12-28T04:04:30Z). Decoded the same way; all SUCCESS.
 
 | # | Step | On chain | Tx hash | Time (UTC), ledger | Fee (XLM), paid by |
 |---|---|---|---|---|---|
 | 1 | Create | `create(GAENI…MYIX2, 10000000, 5, 172800)`, returned id `13` | [`b3abdcff01c506900834fd079bf04d09d6575196e5f0f0343056b102eb694f99`](https://stellar.expert/explorer/testnet/tx/b3abdcff01c506900834fd079bf04d09d6575196e5f0f0343056b102eb694f99) | 04:04:30Z, `6446842` | 0.0316741, sender |
 | 2 | Claim | `claim(13, CBLJG…IMNC6)`, 1 USDC paid | [`e29e93d90adaaa2475b3f3bdce0026ce56f0cdcf74c2af361110eb6c5c12dafc`](https://stellar.expert/explorer/testnet/tx/e29e93d90adaaa2475b3f3bdce0026ce56f0cdcf74c2af361110eb6c5c12dafc) | 04:05:50Z, `6446858` | 0.0035478, sponsor: Channels `GCNJB6…35CN` (fee bump) |
+| 3 | Wallet `CCA5T…L343I` created | One operation, which creates exactly this address (smart account WASM `c514d35e…04b9e1`) | [`7a71c190127204d81f901147725787c4dc98a145c0a1ac4badc60e980bc8c08d`](https://stellar.expert/explorer/testnet/tx/7a71c190127204d81f901147725787c4dc98a145c0a1ac4badc60e980bc8c08d) | 20:55:05Z, `6458969` | 0.0112627, sponsor: Channels `GCNJB6…35CN` (fee bump) |
+| 4 | Claim | `claim(13, CCA5T…L343I)`, 1 USDC paid | [`6e6b8452c3fd18ed2c0bf2112f6aa6a88ee3ed74c158787edeb6076e145f8733`](https://stellar.expert/explorer/testnet/tx/6e6b8452c3fd18ed2c0bf2112f6aa6a88ee3ed74c158787edeb6076e145f8733) | 20:55:20Z, `6458972` | 0.0325761, sponsor: Channels `GCNJB6…35CN` (fee bump) |
+| 5 | Claim | `claim(13, CAZNP…TBSLM)`, 1 USDC paid | [`16e2d9899a0d6eb6b5d94bf741fd646723b6d551d12037d88838a2371f905cfa`](https://stellar.expert/explorer/testnet/tx/16e2d9899a0d6eb6b5d94bf741fd646723b6d551d12037d88838a2371f905cfa) | 20:59:15Z, `6459019` | 0.0049688, sponsor: Channels `GCNJB6…35CN` (fee bump) |
 
-Claimer: fingerprint wallet [`CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6`](https://stellar.expert/explorer/testnet/contract/CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6) on a
+Claimer in step 2: fingerprint wallet [`CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6`](https://stellar.expert/explorer/testnet/contract/CBLJGAUOBRS4GIHTFAMG6AEVNDF34S2P2D2VQEYXYRVK6GBNEYGIMNC6) on a
 Samsung Galaxy S24 FE. This wallet **already existed** (made for lifafa `11`) and was opened again, so this is **not** a first-time claim.
+
+Claimer in step 4: fingerprint wallet [`CCA5T4QQUGIBPFL5NIHNFUODSF25G56RHEJB5C5RXCUQ2GWL5XVL343I`](https://stellar.expert/explorer/testnet/contract/CCA5T4QQUGIBPFL5NIHNFUODSF25G56RHEJB5C5RXCUQ2GWL5XVL343I),
+created 15 seconds before its claim. Phone, person and how the link was opened: **to be confirmed by Rohan**.
+
+Claimer in step 5: [`CAZNPE5A42RC5UDKXGETTNLRZE24K32NOIROMRZ5FUR3COUJMTJTBSLM`](https://stellar.expert/explorer/testnet/contract/CAZNPE5A42RC5UDKXGETTNLRZE24K32NOIROMRZ5FUR3COUJMTJTBSLM), the
+iPhone 16 wallet made for lifafa `11`. It **already existed**, so this is **not** a first-time claim.
+
+In steps 4 and 5 the only authorization is the claiming wallet's own. After them `get_lifafa(13)` shows `"claimed_count":3` of 5.
+
+### Take back of two old lifafas from the live dashboard (lifafas `3` and `1`), 2026-12-26
+
+Done by Rohan at **https://lifafa-orcin.vercel.app/dashboard** (build `ef62eac`) with the sender's wallet
+[`GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE`](https://stellar.expert/explorer/testnet/account/GCPPJ6J57KWFXHEIT6D6AHFTWSEEW72EZ7P4V2QINAGTCC2KVKBFSMNE). The network had
+archived both records, so each transaction also restored its lifafa's record. Decoded with Stellar RPC `getTransaction`:
+both are SUCCESS, with one operation on `CC36…YCFV`.
+
+| Lifafa | Claimed before closing | On chain | Refund tx | Time (UTC), ledger | Fee (XLM), paid by |
+|---|---|---|---|---|---|
+| 3 | 0 of 3 | `refund(3)`, 3 USDC back to the sender | [`17960c0f7efe92c9bae7965fbb4aab079ebbc537957f76ad872c910f3818c264`](https://stellar.expert/explorer/testnet/tx/17960c0f7efe92c9bae7965fbb4aab079ebbc537957f76ad872c910f3818c264) | 04:31:10Z, `6447162` | 0.0042546, sender |
+| 1 | 0 of 3 | `refund(1)`, 3 USDC back to the sender | [`25a584895f8d351b6a4aa4ad23d2169fdef660a734a5e66ee93599bb36576632`](https://stellar.expert/explorer/testnet/tx/25a584895f8d351b6a4aa4ad23d2169fdef660a734a5e66ee93599bb36576632) | 04:31:25Z, `6447165` | 0.0042546, sender |
+
+Total taken back: 6 USDC. `get_lifafa` now shows `"refunded":true` for both.
