@@ -46,7 +46,7 @@ export function renderHome(root: HTMLElement): void {
       <div class="big-tile" id="about">
         <h2>Built on Stellar</h2>
         <p>Fees are low enough for a ₹50 gift, and claim fees are sponsored. Built by Rohan M D with support from the Stellar India Instawards program.</p>
-        <p class="about-links"><a href="${CONTRACT_URL}" target="_blank" rel="noopener">View contract</a><a href="${REPO_URL}" target="_blank" rel="noopener">GitHub</a><span>X (coming soon)</span></p>
+        <p class="about-links"><a href="${CONTRACT_URL}" target="_blank" rel="noopener">View contract</a><a href="${REPO_URL}" target="_blank" rel="noopener">GitHub</a><a href="https://x.com/Lifafa_app" target="_blank" rel="noopener">X</a></p>
       </div>
     </section>
     </div>
